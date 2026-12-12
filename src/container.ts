@@ -1,0 +1,111 @@
+import rateLimit from "express-rate-limit";
+import { Router } from "express";
+import { env } from "./config/env";
+import { createAuthenticate } from "./shared/http/middlewares/authenticate";
+import { prisma } from "./shared/infrastructure/prisma";
+import { SupabaseFileStorage } from "./shared/infrastructure/supabase-file-storage";
+
+import { AuthService } from "./modules/auth/application/auth.service";
+import { BcryptPasswordHasher } from "./modules/auth/infrastructure/bcrypt-password-hasher";
+import { GoogleAuthTokenVerifier } from "./modules/auth/infrastructure/google-token-verifier";
+import { JwtTokenService } from "./modules/auth/infrastructure/jwt-token-service";
+import { NodemailerPasswordResetMailer } from "./modules/auth/infrastructure/nodemailer-password-reset-mailer";
+import { AuthController } from "./modules/auth/presentation/auth.controller";
+import { createAuthRoutes } from "./modules/auth/presentation/auth.routes";
+
+import { CartService } from "./modules/cart/application/cart.service";
+import { PrismaCartRepository } from "./modules/cart/infrastructure/prisma-cart.repository";
+import { CartController } from "./modules/cart/presentation/cart.controller";
+import { createCartRoutes } from "./modules/cart/presentation/cart.routes";
+
+import { InvoiceService } from "./modules/invoices/application/invoice.service";
+import { PrismaInvoiceRepository } from "./modules/invoices/infrastructure/prisma-invoice.repository";
+import { InvoiceController } from "./modules/invoices/presentation/invoice.controller";
+import { createInvoiceRoutes } from "./modules/invoices/presentation/invoice.routes";
+
+import { OrderService } from "./modules/orders/application/order.service";
+import { PrismaOrderRepository } from "./modules/orders/infrastructure/prisma-order.repository";
+import { OrderController } from "./modules/orders/presentation/order.controller";
+import { createOrderRoutes } from "./modules/orders/presentation/order.routes";
+
+import { CheckoutService } from "./modules/payments/application/checkout.service";
+import { PayPalPaymentGateway } from "./modules/payments/infrastructure/paypal-payment-gateway";
+import { PrismaCheckoutRepository } from "./modules/payments/infrastructure/prisma-checkout.repository";
+import { PaymentController } from "./modules/payments/presentation/payment.controller";
+import { createPaymentRoutes } from "./modules/payments/presentation/payment.routes";
+
+import { ProductService } from "./modules/products/application/product.service";
+import { PrismaProductRepository } from "./modules/products/infrastructure/prisma-product.repository";
+import { ProductController } from "./modules/products/presentation/product.controller";
+import { createProductRoutes } from "./modules/products/presentation/product.routes";
+
+import { ReportService } from "./modules/reports/application/report.service";
+import { PrismaReportRepository } from "./modules/reports/infrastructure/prisma-report.repository";
+import { ReportController } from "./modules/reports/presentation/report.controller";
+import { createReportRoutes } from "./modules/reports/presentation/report.routes";
+
+import { UserService } from "./modules/users/application/user.service";
+import { PrismaUserRepository } from "./modules/users/infrastructure/prisma-user.repository";
+import { UserController } from "./modules/users/presentation/user.controller";
+import { createUserRoutes } from "./modules/users/presentation/user.routes";
+
+/** Wires every module: the only place that knows which implementation backs each port. */
+export function buildRouters(): Router[] {
+  const storage = new SupabaseFileStorage(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+
+  const userRepository = new PrismaUserRepository(prisma);
+  const productRepository = new PrismaProductRepository(prisma);
+  const cartService = new CartService(new PrismaCartRepository(prisma), productRepository);
+
+  const authService = new AuthService(
+    userRepository,
+    new BcryptPasswordHasher(),
+    new JwtTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN),
+    new GoogleAuthTokenVerifier(env.GOOGLE_CLIENT_ID),
+    new NodemailerPasswordResetMailer({
+      user: env.MAIL_USER,
+      pass: env.MAIL_PASS,
+      fromName: env.MAIL_FROM_NAME,
+      frontendUrl: env.FRONTEND_URL,
+    }),
+    cartService,
+  );
+  const authenticate = createAuthenticate((token) => authService.authenticate(token));
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: { code: "TOO_MANY_REQUESTS", message: "Too many attempts, try again later" } },
+  });
+
+  const checkout = new CheckoutService(
+    new PrismaCheckoutRepository(prisma),
+    new PayPalPaymentGateway({
+      clientId: env.PAYPAL_CLIENT_ID,
+      clientSecret: env.PAYPAL_CLIENT_SECRET,
+      environment: env.PAYPAL_ENVIRONMENT,
+    }),
+    productRepository,
+    userRepository,
+    env.EXCHANGE_RATE_NIO_PER_USD,
+  );
+
+  return [
+    createAuthRoutes(new AuthController(authService), authLimiter),
+    createUserRoutes(
+      new UserController(new UserService(userRepository, storage, env.SUPABASE_AVATARS_BUCKET)),
+      authenticate,
+    ),
+    createProductRoutes(
+      new ProductController(new ProductService(productRepository, storage, env.SUPABASE_PRODUCTS_BUCKET)),
+      authenticate,
+    ),
+    createCartRoutes(new CartController(cartService), authenticate),
+    createPaymentRoutes(new PaymentController(checkout), authenticate),
+    createOrderRoutes(new OrderController(new OrderService(new PrismaOrderRepository(prisma))), authenticate),
+    createInvoiceRoutes(new InvoiceController(new InvoiceService(new PrismaInvoiceRepository(prisma))), authenticate),
+    createReportRoutes(new ReportController(new ReportService(new PrismaReportRepository(prisma))), authenticate),
+  ];
+}
