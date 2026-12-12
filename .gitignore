@@ -1,3 +1,14 @@
-node_modules
-# Keep environment variables out of version control
+node_modules/
+dist/
+coverage/
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Local uploads (files live in Supabase Storage)
+uploads/
+
+*.log
+.DS_Store
