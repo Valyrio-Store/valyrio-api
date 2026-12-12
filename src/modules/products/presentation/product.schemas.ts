@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { jsonField } from "../../../shared/http/schemas";
+
+const sizeSchema = z.object({
+  name: z.string().trim().min(1).max(20),
+  stock: z.coerce.number().int().min(0),
+});
+
+const productFields = {
+  name: z.string().trim().min(1).max(150),
+  description: z.string().trim().min(1).max(2000),
+  price: z.coerce.number().positive(),
+  manufacturingCost: z.coerce.number().min(0).optional(),
+  status: z.enum(["available", "sold_out"]).optional(),
+  sizes: jsonField(z.array(sizeSchema).min(1, "At least one size is required")),
+};
+
+/** Sent as multipart/form-data: `sizes` is a JSON string, images go in `images`. */
+export const createProductSchema = z.object(productFields);
+
+export const updateProductSchema = z.object({
+  ...productFields,
+  keepImages: jsonField(z.array(z.string().url())).optional(),
+});
+
+export const listProductsQuerySchema = z.object({
+  status: z.enum(["available", "sold_out"]).optional(),
+});
