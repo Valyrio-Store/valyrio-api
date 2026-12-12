@@ -1,3 +1,4 @@
+import { Page } from "../src/shared/application/pagination";
 import { UserAccount } from "../src/modules/users/domain/user";
 import { NewUser, ProfileChanges, UserProfile, UserStatus, UserSummary } from "../src/modules/users/domain/user";
 import { UserRepository } from "../src/modules/users/domain/user.repository";
@@ -52,8 +53,11 @@ export class InMemoryUserRepository implements UserRepository {
   async findProfile(): Promise<UserProfile | null> {
     return null;
   }
-  async listSummaries(): Promise<UserSummary[]> {
-    return [];
+  async list(): Promise<Page<UserSummary>> {
+    return { items: [], total: 0, page: 1, limit: 20 };
+  }
+  async findSummary(): Promise<UserSummary | null> {
+    return null;
   }
   async isEmailTaken(): Promise<boolean> {
     return false;
