@@ -8,11 +8,11 @@ export class ProductController {
 
   list = async (req: Request, res: Response) => {
     const status = req.query.status as ProductStatus | undefined;
-    res.json({ data: await this.products.list({ status }) });
+    res.json({ data: await this.products.list(req.user, status) });
   };
 
   getById = async (req: Request, res: Response) => {
-    res.json({ data: await this.products.getById(Number(req.params.id)) });
+    res.json({ data: await this.products.getById(req.user, Number(req.params.id)) });
   };
 
   inventorySummary = async (_req: Request, res: Response) => {
@@ -29,7 +29,7 @@ export class ProductController {
   };
 
   remove = async (req: Request, res: Response) => {
-    await this.products.remove(Number(req.params.id));
+    await this.products.archive(Number(req.params.id));
     res.status(204).send();
   };
 }

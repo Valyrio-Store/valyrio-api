@@ -1,16 +1,34 @@
-export interface CheckoutLine {
+import { Delivery } from "../../orders/domain/order";
+
+/** One purchased line, priced in córdobas (catalog) and in dollars (what PayPal charges). */
+export interface PaymentLine {
   productId: number;
+  productName: string;
   sizeId: number | null;
-  name: string;
-  description: string;
+  sizeName: string | null;
   quantity: number;
-  /** Unit price in the store currency (NIO). */
-  unitPrice: number;
+  unitPriceNio: number;
+  subtotalNio: number;
+  unitPriceUsd: number;
+  subtotalUsd: number;
 }
 
-export interface CheckoutCart {
-  cartId: number;
-  lines: CheckoutLine[];
+/** What the customer approved in PayPal. Frozen when the payment is created. */
+export interface PaymentSnapshot {
+  lines: PaymentLine[];
+  delivery: Delivery;
+  totalNio: number;
+}
+
+export interface PaymentRecord {
+  id: number;
+  paypalOrderId: string;
+  userId: number;
+  status: "created" | "captured";
+  /** USD that PayPal must charge. */
+  amountUsd: number;
+  exchangeRate: number;
+  snapshot: PaymentSnapshot;
 }
 
 export interface GatewayItem {
@@ -33,29 +51,6 @@ export interface CapturedPayment {
   currency: string;
   payerEmail: string | null;
   payerName: string | null;
-  payerPhone: string | null;
-  shippingAddress: string | null;
-  paymentMethod: "Tarjeta" | "PayPal" | "Desconocido";
-}
-
-export interface PaidOrderLine {
-  productId: number;
-  sizeId: number | null;
-  quantity: number;
-  unitPriceUsd: number;
-  subtotalUsd: number;
-}
-
-export interface PaidOrder {
-  userId: number;
-  cartId: number;
-  customerName: string;
-  payment: CapturedPayment;
-  lines: PaidOrderLine[];
-}
-
-export interface PlacedOrder {
-  orderId: number;
-  invoiceId: number;
-  folio: string;
+  /** How it was paid, as shown on the invoice. */
+  paymentMethodLabel: "Tarjeta" | "PayPal" | "Desconocido";
 }

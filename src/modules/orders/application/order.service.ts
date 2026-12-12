@@ -1,17 +1,151 @@
-import { assertCanAccessUser } from "../../../shared/application/access";
-import { AuthUser } from "../../../shared/domain/auth-user";
-import { OrderDetail, OrderSummary } from "../domain/order";
-import { OrderRepository } from "../domain/order.repository";
+import { Page, PageRequest } from "../../../shared/application/pagination";
+import { AuthUser, isAdmin } from "../../../shared/domain/auth-user";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../../shared/domain/errors";
+import { addDays, parseLocalDate } from "../../../shared/domain/store-time";
+import { Delivery, Order, OrderListItem, OrderStatus, PaymentMethod } from "../domain/order";
+import { canTransition } from "../domain/order-status";
+import { OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
+import { buildWhatsAppMessage, buildWhatsAppUrl } from "../domain/whatsapp-message";
+import { CheckoutPlanner } from "./checkout-planner";
+
+export interface OrderServiceConfig {
+  storeName: string;
+  whatsappNumber: string;
+  timeZone: string;
+}
+
+export interface ListOrdersQuery {
+  userId?: number;
+  status?: OrderStatus;
+  paymentMethod?: PaymentMethod;
+  /** `YYYY-MM-DD`, in the store's time zone. */
+  from?: string;
+  /** `YYYY-MM-DD`, inclusive. */
+  to?: string;
+}
+
+export interface PlacedWhatsAppOrder {
+  order: Order;
+  /** Opens WhatsApp with the order already written. */
+  whatsappUrl: string;
+}
 
 export class OrderService {
-  constructor(private readonly orders: OrderRepository) {}
+  constructor(
+    private readonly orders: OrderRepository,
+    private readonly planner: CheckoutPlanner,
+    private readonly config: OrderServiceConfig,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
-  listAll(): Promise<OrderSummary[]> {
-    return this.orders.listSummaries();
+  /**
+   * Creates the order from the cart and leaves it waiting for payment.
+   * The customer then sends it to the store on WhatsApp and an admin confirms
+   * the payment, which issues the invoice.
+   */
+  async placeWhatsAppOrder(userId: number, delivery: Delivery): Promise<PlacedWhatsAppOrder> {
+    const plan = await this.planner.plan(userId);
+
+    const order = await this.orders.place({
+      userId,
+      paymentMethod: "whatsapp",
+      status: "pending_payment",
+      currency: "NIO",
+      total: plan.totalNio,
+      totalNio: plan.totalNio,
+      exchangeRate: null,
+      lines: plan.lines.map((line) => ({
+        productId: line.productId,
+        productName: line.productName,
+        sizeId: line.sizeId,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        subtotal: line.subtotal,
+      })),
+      delivery,
+      stockPolicy: "strict",
+      note: "Order placed. Waiting for payment confirmation on WhatsApp",
+    });
+
+    const message = buildWhatsAppMessage({
+      storeName: this.config.storeName,
+      code: order.code,
+      items: order.items,
+      total: order.total,
+      currency: order.currency,
+      delivery,
+    });
+    return { order, whatsappUrl: buildWhatsAppUrl(this.config.whatsappNumber, message) };
   }
 
-  listForUser(requester: AuthUser, userId: number): Promise<OrderDetail[]> {
-    assertCanAccessUser(requester, userId);
-    return this.orders.listByUser(userId);
+  /** Admin view: every order, newest first, filtered by user, status, payment method and dates. */
+  listAll(query: ListOrdersQuery, page: PageRequest): Promise<Page<OrderListItem>> {
+    return this.orders.list(this.toFilter(query), page);
+  }
+
+  listMine(userId: number, query: ListOrdersQuery, page: PageRequest): Promise<Page<OrderListItem>> {
+    return this.orders.list({ ...this.toFilter(query), userId }, page);
+  }
+
+  countByStatus(): Promise<Record<OrderStatus, number>> {
+    return this.orders.countByStatus();
+  }
+
+  async get(requester: AuthUser, id: number): Promise<Order> {
+    const order = await this.orders.findById(id);
+    // Someone else's order is reported as missing so ids cannot be probed.
+    if (!order || (order.customer.id !== requester.id && !isAdmin(requester))) throw new NotFoundError("Order");
+    return order;
+  }
+
+  /**
+   * Admins move orders along. A customer may only cancel their own order
+   * while it is still waiting for payment.
+   */
+  async changeStatus(requester: AuthUser, id: number, to: OrderStatus, note?: string): Promise<Order> {
+    const order = await this.get(requester, id);
+
+    if (!isAdmin(requester) && !(to === "cancelled" && order.status === "pending_payment")) {
+      throw new ForbiddenError("You can only cancel an order that is waiting for payment");
+    }
+    if (!canTransition(order.status, to)) {
+      throw new ConflictError(`An order that is ${order.status} cannot move to ${to}`);
+    }
+
+    const change: StatusChange = {
+      orderId: id,
+      from: order.status,
+      to,
+      note: note?.trim() || null,
+      actorId: requester.id,
+    };
+
+    if (to === "confirmed") {
+      change.paidAt = this.now();
+      change.invoice = {
+        customerName: order.customer.name,
+        paymentMethodLabel: "WhatsApp",
+        address: order.delivery.address,
+        phone: order.delivery.phone,
+      };
+    }
+    if (to === "cancelled") {
+      change.restock = true;
+      if (!change.note && order.paymentMethod === "paypal" && order.paidAt) {
+        change.note = "Paid with PayPal: refund the customer from the PayPal dashboard";
+      }
+    }
+    return this.orders.transition(change);
+  }
+
+  private toFilter(query: ListOrdersQuery): OrderFilter {
+    const { timeZone } = this.config;
+    return {
+      userId: query.userId,
+      status: query.status,
+      paymentMethod: query.paymentMethod,
+      from: query.from ? parseLocalDate(query.from, timeZone) : undefined,
+      until: query.to ? addDays(parseLocalDate(query.to, timeZone), 1) : undefined,
+    };
   }
 }

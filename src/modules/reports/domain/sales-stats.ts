@@ -1,3 +1,6 @@
+import { round2 } from "../../../shared/domain/money";
+import { localDateKey } from "../../../shared/domain/store-time";
+
 export interface SalePoint {
   createdAt: Date;
   total: number;
@@ -10,6 +13,8 @@ export interface SalesBucket {
 }
 
 export interface SalesSummary {
+  /** Every amount is in córdobas. */
+  currency: "NIO";
   daily: SalesBucket[];
   weekly: SalesBucket[];
   monthly: SalesBucket[];
@@ -19,20 +24,20 @@ export interface SalesSummary {
   allTimeTotal: number;
 }
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-const pad = (value: number): string => String(value).padStart(2, "0");
+/** Local day as `YYYY-MM-DD`. */
+export const dayKey = (date: Date, timeZone: string): string => localDateKey(date, timeZone);
 
-export const dayKey = (date: Date): string => date.toISOString().slice(0, 10);
-export const monthKey = (date: Date): string => `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}`;
+export const monthKey = (date: Date, timeZone: string): string => localDateKey(date, timeZone).slice(0, 7);
 
-/** ISO 8601 week, e.g. `2026-W50`. */
-export function isoWeekKey(date: Date): string {
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+/** ISO 8601 week of the local day, e.g. `2026-W50`. */
+export function isoWeekKey(date: Date, timeZone: string): string {
+  const [year, month, day] = localDateKey(date, timeZone).split("-").map(Number);
+  const d = new Date(Date.UTC(year, month - 1, day));
   const dayNumber = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNumber);
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${pad(week)}`;
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
 export function groupSales(points: SalePoint[], keyOf: (date: Date) => string): SalesBucket[] {
@@ -49,10 +54,4 @@ export function groupSales(points: SalePoint[], keyOf: (date: Date) => string): 
     .sort((a, b) => a.period.localeCompare(b.period));
 }
 
-export const sumBuckets = (buckets: SalesBucket[]): number =>
-  round2(buckets.reduce((sum, bucket) => sum + bucket.total, 0));
-
-export const startOfUtcDay = (date: Date): Date =>
-  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-
-export const addUtcDays = (date: Date, days: number): Date => new Date(date.getTime() + days * 86_400_000);
+export const sumBuckets = (buckets: SalesBucket[]): number => round2(buckets.reduce((sum, bucket) => sum + bucket.total, 0));

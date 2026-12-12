@@ -1,10 +1,13 @@
 import { Prisma, PrismaClient } from "@prisma/client";
-import { InventorySummary, Product, ProductData, ProductStatus, SizeInput } from "../domain/product";
+import {
+  deriveProductStatus,
+  InventorySummary,
+  Product,
+  ProductData,
+  SizeInput,
+} from "../domain/product";
 import { ProductFilter, ProductRepository } from "../domain/product.repository";
-
-const DB_STATUS: Record<ProductStatus, string> = { available: "Disponible", sold_out: "Agotado" };
-export const toProductStatus = (value: string): ProductStatus =>
-  value.toLowerCase() === DB_STATUS.sold_out.toLowerCase() ? "sold_out" : "available";
+import { DB_STATUS, toProductStatus } from "./product-status";
 
 const productInclude = {
   sizes: { orderBy: { id: "asc" } },
@@ -31,7 +34,7 @@ export class PrismaProductRepository implements ProductRepository {
 
   async list(filter: ProductFilter = {}): Promise<Product[]> {
     const records = await this.db.product.findMany({
-      where: filter.status ? { status: DB_STATUS[filter.status] } : undefined,
+      where: filter.status ? { status: DB_STATUS[filter.status] } : { status: { not: DB_STATUS.archived } },
       include: productInclude,
       orderBy: { id: "desc" },
     });
@@ -50,7 +53,7 @@ export class PrismaProductRepository implements ProductRepository {
         description: data.description,
         price: data.price,
         manufacturingCost: data.manufacturingCost,
-        status: DB_STATUS[data.status],
+        status: DB_STATUS[deriveProductStatus(data.sizes.map((size) => size.stock), data.archived)],
         sizes: { create: data.sizes.map((size) => ({ name: size.name, stock: size.stock })) },
         images: { create: data.images.map((url) => ({ url })) },
         registrations: { create: { date: publishedAt } },
@@ -69,29 +72,37 @@ export class PrismaProductRepository implements ProductRepository {
           description: data.description,
           price: data.price,
           manufacturingCost: data.manufacturingCost,
-          status: DB_STATUS[data.status],
         },
       });
       await syncSizes(tx, id, data.sizes);
+      const stocks = (await tx.size.findMany({ where: { productId: id }, select: { stock: true } })).map((size) => size.stock);
+      await tx.product.update({ where: { id }, data: { status: DB_STATUS[deriveProductStatus(stocks, data.archived)] } });
       await tx.productImage.deleteMany({ where: { productId: id } });
       await tx.productImage.createMany({ data: data.images.map((url) => ({ url, productId: id })) });
     });
     return (await this.findById(id)) as Product;
   }
 
-  async setStatus(id: number, status: ProductStatus): Promise<void> {
+  async setArchived(id: number, archived: boolean): Promise<void> {
+    const sizes = await this.db.size.findMany({ where: { productId: id }, select: { stock: true } });
+    const status = deriveProductStatus(sizes.map((size) => size.stock), archived);
     await this.db.product.update({ where: { id }, data: { status: DB_STATUS[status] } });
   }
 
   async inventorySummary(): Promise<InventorySummary> {
     const groups = await this.db.product.groupBy({ by: ["status"], _count: { _all: true } });
-    let available = 0;
-    let soldOut = 0;
+    const summary = { total: 0, available: 0, soldOut: 0, archived: 0 };
     for (const group of groups) {
-      if (toProductStatus(group.status) === "sold_out") soldOut += group._count._all;
-      else available += group._count._all;
+      const count = group._count._all;
+      const status = toProductStatus(group.status);
+      if (status === "archived") summary.archived += count;
+      else {
+        summary.total += count;
+        if (status === "sold_out") summary.soldOut += count;
+        else summary.available += count;
+      }
     }
-    return { total: available + soldOut, available, soldOut };
+    return summary;
   }
 }
 

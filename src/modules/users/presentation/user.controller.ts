@@ -1,26 +1,36 @@
 import { Request, Response } from "express";
 import { currentUser, toUploadedFile } from "../../../shared/http/request";
+import { sendPage } from "../../../shared/http/respond";
 import { UserService } from "../application/user.service";
+import { UserFilter } from "../domain/user";
 
 export class UserController {
   constructor(private readonly users: UserService) {}
 
-  list = async (_req: Request, res: Response) => {
-    res.json({ data: await this.users.list() });
+  getMe = async (req: Request, res: Response) => {
+    res.json({ data: await this.users.getProfile(currentUser(req).id) });
+  };
+
+  updateMe = async (req: Request, res: Response) => {
+    const avatar = req.file ? toUploadedFile(req.file) : undefined;
+    res.json({ data: await this.users.updateProfile(currentUser(req).id, req.body, avatar) });
+  };
+
+  list = async (req: Request, res: Response) => {
+    const { page, limit, ...filter } = req.query as unknown as UserFilter & { page: number; limit: number };
+    sendPage(res, await this.users.list(filter, { page: Number(page), limit: Number(limit) }));
   };
 
   getById = async (req: Request, res: Response) => {
-    res.json({ data: await this.users.getProfile(currentUser(req), Number(req.params.userId)) });
+    res.json({ data: await this.users.getSummary(Number(req.params.userId)) });
   };
 
-  update = async (req: Request, res: Response) => {
-    const avatar = req.file ? toUploadedFile(req.file) : undefined;
-    const profile = await this.users.updateProfile(currentUser(req), Number(req.params.userId), req.body, avatar);
-    res.json({ data: profile });
+  createAdmin = async (req: Request, res: Response) => {
+    const admin = await this.users.createAdmin(req.body);
+    res.status(201).location(`${req.baseUrl}/users/${admin.id}`).json({ data: admin });
   };
 
   updateStatus = async (req: Request, res: Response) => {
-    const profile = await this.users.updateStatus(currentUser(req), Number(req.params.userId), req.body.status);
-    res.json({ data: profile });
+    res.json({ data: await this.users.updateStatus(currentUser(req), Number(req.params.userId), req.body.status) });
   };
 }

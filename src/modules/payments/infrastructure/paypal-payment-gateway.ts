@@ -69,24 +69,16 @@ export class PayPalPaymentGateway implements PaymentGateway {
   }
 
   async captureOrder(paypalOrderId: string): Promise<CapturedPayment> {
-    let order: Order;
-    try {
-      ({ result: order } = await this.orders.captureOrder({ id: paypalOrderId, prefer: "return=representation" }));
-    } catch (error) {
-      throw toGatewayError(error, "Could not capture the PayPal payment");
-    }
+    const order = await this.captureOrFetch(paypalOrderId);
 
     if (order.status !== "COMPLETED") {
       throw new ExternalServiceError(`PayPal payment is not completed (status: ${order.status})`);
     }
 
-    const unit = order.purchaseUnits?.[0];
-    const capture = unit?.payments?.captures?.[0];
+    const capture = order.purchaseUnits?.[0]?.payments?.captures?.[0];
     if (!capture?.amount) throw new ExternalServiceError("PayPal returned no capture amount");
 
     const payer = order.payer;
-    const address = unit?.shipping?.address;
-
     return {
       paypalOrderId,
       status: order.status,
@@ -94,13 +86,28 @@ export class PayPalPaymentGateway implements PaymentGateway {
       currency: capture.amount.currencyCode,
       payerEmail: payer?.emailAddress ?? null,
       payerName: payer?.name ? [payer.name.givenName, payer.name.surname].filter(Boolean).join(" ") : null,
-      payerPhone: payer?.phone?.phoneNumber?.nationalNumber ?? null,
-      shippingAddress:
-        [address?.addressLine1, address?.addressLine2, address?.adminArea2, address?.adminArea1, address?.postalCode, address?.countryCode]
-          .filter(Boolean)
-          .join(", ") || null,
-      paymentMethod: order.paymentSource?.card ? "Tarjeta" : order.paymentSource?.paypal ? "PayPal" : "Desconocido",
+      paymentMethodLabel: order.paymentSource?.card ? "Tarjeta" : order.paymentSource?.paypal ? "PayPal" : "Desconocido",
     };
+  }
+
+  /**
+   * Captures the order. If it was captured before (a retry after our own
+   * database write failed), PayPal answers with an error; read the order instead.
+   */
+  private async captureOrFetch(paypalOrderId: string): Promise<Order> {
+    try {
+      const { result } = await this.orders.captureOrder({ id: paypalOrderId, prefer: "return=representation" });
+      return result;
+    } catch (error) {
+      if (error instanceof ApiError && JSON.stringify(error.result ?? "").includes("ORDER_ALREADY_CAPTURED")) {
+        try {
+          return (await this.orders.getOrder({ id: paypalOrderId })).result;
+        } catch (fetchError) {
+          throw toGatewayError(fetchError, "Could not read the PayPal order");
+        }
+      }
+      throw toGatewayError(error, "Could not capture the PayPal payment");
+    }
   }
 }
 

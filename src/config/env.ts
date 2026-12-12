@@ -12,7 +12,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
 
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
-  JWT_EXPIRES_IN: z.string().default("1h"),
+  JWT_EXPIRES_IN: z.string().default("7d"),
   GOOGLE_CLIENT_ID: z.string().default(""),
 
   SUPABASE_URL: z.string().url(),
@@ -30,6 +30,12 @@ const envSchema = z.object({
   MAIL_PASS: z.string().default(""),
   MAIL_FROM_NAME: z.string().default("Valyrio"),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
+
+  STORE_NAME: z.string().default("Valyrio Plus"),
+  // Digits only, with country code (e.g. 50588887777). Customers send their order here.
+  STORE_WHATSAPP_NUMBER: z.string().regex(/^\d{8,15}$/, "digits only, with country code"),
+  // Day boundaries for reports and date filters.
+  STORE_TIMEZONE: z.string().default("America/Managua"),
 });
 
 export type Env = z.infer<typeof envSchema>;

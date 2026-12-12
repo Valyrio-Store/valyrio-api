@@ -1,17 +1,17 @@
 import { Request, Response } from "express";
 import { currentUser } from "../../../shared/http/request";
-import { CheckoutService } from "../application/checkout.service";
+import { PayPalCheckoutService } from "../application/paypal-checkout.service";
 
 export class PaymentController {
-  constructor(private readonly checkout: CheckoutService) {}
+  constructor(private readonly checkout: PayPalCheckoutService) {}
 
   create = async (req: Request, res: Response) => {
-    const order = await this.checkout.createPayment(currentUser(req).id);
+    const order = await this.checkout.createPayment(currentUser(req).id, req.body.delivery);
     res.status(201).json({ data: order });
   };
 
   capture = async (req: Request, res: Response) => {
-    const placed = await this.checkout.capturePayment(currentUser(req).id, req.params.paypalOrderId);
-    res.status(201).json({ data: placed });
+    const order = await this.checkout.capturePayment(currentUser(req).id, req.params.paypalOrderId);
+    res.status(201).location(`${req.baseUrl}/orders/${order.id}`).json({ data: order });
   };
 }

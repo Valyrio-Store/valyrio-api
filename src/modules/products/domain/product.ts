@@ -1,4 +1,9 @@
-export type ProductStatus = "available" | "sold_out";
+/**
+ * - `available`: on sale with stock.
+ * - `sold_out`: on sale but every size is at zero (derived from stock, never set by hand).
+ * - `archived`: taken off sale by an admin; past orders still reference it.
+ */
+export type ProductStatus = "available" | "sold_out" | "archived";
 
 export interface ProductSize {
   id: number;
@@ -28,7 +33,7 @@ export interface ProductData {
   description: string;
   price: number;
   manufacturingCost: number;
-  status: ProductStatus;
+  archived: boolean;
   images: string[];
   sizes: SizeInput[];
 }
@@ -37,6 +42,15 @@ export interface InventorySummary {
   total: number;
   available: number;
   soldOut: number;
+  archived: number;
 }
 
 export const MAX_PRODUCT_IMAGES = 10;
+
+/** A product is sold out when it has sizes and none has stock. Archived wins over both. */
+export function deriveProductStatus(stocks: number[], archived: boolean): ProductStatus {
+  if (archived) return "archived";
+  return stocks.length > 0 && stocks.every((stock) => stock <= 0) ? "sold_out" : "available";
+}
+
+export const isPurchasable = (product: Pick<Product, "status">): boolean => product.status === "available";

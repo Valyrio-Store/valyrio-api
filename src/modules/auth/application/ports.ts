@@ -1,7 +1,4 @@
-export interface PasswordHasher {
-  hash(plain: string): Promise<string>;
-  compare(plain: string, hash: string): Promise<boolean>;
-}
+export type { PasswordHasher } from "../../../shared/application/password-hasher";
 
 export interface AccessTokenPayload {
   userId: number;

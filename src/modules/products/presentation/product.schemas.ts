@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { jsonField } from "../../../shared/http/schemas";
 
+/** Multipart fields arrive as strings: "false" must not become true. */
+const booleanField = z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]);
+
 const sizeSchema = z.object({
   name: z.string().trim().min(1).max(20),
   stock: z.coerce.number().int().min(0),
@@ -11,7 +14,7 @@ const productFields = {
   description: z.string().trim().min(1).max(2000),
   price: z.coerce.number().positive(),
   manufacturingCost: z.coerce.number().min(0).optional(),
-  status: z.enum(["available", "sold_out"]).optional(),
+  archived: booleanField.optional(),
   sizes: jsonField(z.array(sizeSchema).min(1, "At least one size is required")),
 };
 
@@ -24,5 +27,5 @@ export const updateProductSchema = z.object({
 });
 
 export const listProductsQuerySchema = z.object({
-  status: z.enum(["available", "sold_out"]).optional(),
+  status: z.enum(["available", "sold_out", "archived"]).optional(),
 });

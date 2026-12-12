@@ -1,11 +1,11 @@
 import { RequestHandler } from "express";
-import { AnyZodObject, ZodError } from "zod";
+import { ZodError, ZodTypeAny } from "zod";
 import { ValidationError } from "../../domain/errors";
 
 interface RequestSchemas {
-  body?: AnyZodObject;
-  params?: AnyZodObject;
-  query?: AnyZodObject;
+  body?: ZodTypeAny;
+  params?: ZodTypeAny;
+  query?: ZodTypeAny;
 }
 
 export function toValidationError(error: ZodError, prefix?: string): ValidationError {

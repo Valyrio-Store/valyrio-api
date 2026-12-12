@@ -20,6 +20,17 @@ export const createAuthenticate =
       .catch(next);
   };
 
+/**
+ * Like `authenticate`, but anonymous requests pass through without `req.user`.
+ * A token that is present but invalid is still rejected.
+ */
+export const createOptionalAuthenticate =
+  (authenticator: TokenAuthenticator): RequestHandler =>
+  (req, res, next) => {
+    if (!req.headers.authorization) return next();
+    createAuthenticate(authenticator)(req, res, next);
+  };
+
 /** Allows the request only for the given roles. Must run after `authenticate`. */
 export const authorize =
   (...roles: RoleId[]): RequestHandler =>

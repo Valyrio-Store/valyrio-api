@@ -1,4 +1,3 @@
-import { assertCanAccessUser } from "../../../shared/application/access";
 import { AuthUser, isAdmin } from "../../../shared/domain/auth-user";
 import { NotFoundError } from "../../../shared/domain/errors";
 import { Invoice } from "../domain/invoice";
@@ -7,8 +6,7 @@ import { InvoiceRepository } from "../domain/invoice.repository";
 export class InvoiceService {
   constructor(private readonly invoices: InvoiceRepository) {}
 
-  listForUser(requester: AuthUser, userId: number): Promise<Invoice[]> {
-    assertCanAccessUser(requester, userId);
+  listMine(userId: number): Promise<Invoice[]> {
     return this.invoices.listByUser(userId);
   }
 
