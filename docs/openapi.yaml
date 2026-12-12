@@ -1,0 +1,619 @@
+openapi: 3.0.3
+info:
+  title: Valyrio API
+  version: 2.0.0
+  description: |
+    REST API for the Valyrio store: catalog, cart, PayPal checkout, orders,
+    invoices, users and sales reports.
+
+    Successful responses are wrapped as `{ "data": ... }`.
+    Errors are `{ "error": { "code", "message", "details?" } }`.
+servers:
+  - url: /api/v1
+tags:
+  - name: Auth
+  - name: Users
+  - name: Products
+  - name: Cart
+  - name: Payments
+  - name: Orders
+  - name: Invoices
+  - name: Reports
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a customer
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RegisterRequest' } } } }
+      responses:
+        '201': { description: Registered and logged in, content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }
+      responses:
+        '200': { description: Logged in, content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/google:
+    post:
+      tags: [Auth]
+      summary: Log in (or sign up) with a Google ID token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties: { idToken: { type: string } }
+      responses:
+        '200': { description: Logged in, content: { application/json: { schema: { $ref: '#/components/schemas/SessionResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Email a password reset link
+      description: Always answers 202, whether or not the email is registered.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties: { email: { type: string, format: email } }
+      responses:
+        '202': { description: Request accepted }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with a reset token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '204': { description: Password updated }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List users with their order totals (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Users, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/UserSummary' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{userId}:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    get:
+      tags: [Users]
+      summary: Get a user profile (own profile, or any for admins)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Profile, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Users]
+      summary: Update a user profile
+      description: Send only the fields to change. The avatar is an optional image file.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                phone: { type: string }
+                firstName: { type: string }
+                lastName: { type: string }
+                address: { type: string }
+                avatar: { type: string, format: binary }
+      responses:
+        '200': { description: Updated profile, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{userId}/status:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    patch:
+      tags: [Users]
+      summary: Activate or deactivate a user (admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: { status: { type: string, enum: [active, inactive] } }
+      responses:
+        '200': { description: Updated profile, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{userId}/orders:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    get:
+      tags: [Orders]
+      summary: List a user's orders
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Orders, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderDetail' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{userId}/invoices:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    get:
+      tags: [Invoices]
+      summary: List a user's invoices
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Invoices, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Invoice' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /products:
+    get:
+      tags: [Products]
+      summary: List products
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [available, sold_out] } }
+      responses:
+        '200': { description: Products, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Product' } } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Products]
+      summary: Create a product (admin)
+      description: '`sizes` is a JSON string, e.g. `[{"name":"M","stock":5}]`. At least one image is required.'
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/ProductForm' } } } }
+      responses:
+        '201':
+          description: Created
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Product' } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /products/inventory-summary:
+    get:
+      tags: [Products]
+      summary: Product counts by status (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: { total: { type: integer }, available: { type: integer }, soldOut: { type: integer } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /products/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Products]
+      summary: Get a product
+      responses:
+        '200': { description: Product, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Product' } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Products]
+      summary: Replace a product (admin)
+      description: '`keepImages` is a JSON array of the existing image URLs to keep; new files in `images` are appended.'
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/ProductForm' } } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Product' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Products]
+      summary: Take a product off sale (admin)
+      description: Products are marked `sold_out` instead of being removed, because past orders reference them.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Removed from sale }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cart:
+    get:
+      tags: [Cart]
+      summary: Get the authenticated user's cart
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Cart, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Cart' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /cart/items:
+    post:
+      tags: [Cart]
+      summary: Add a product to the cart
+      description: Adding a product/size already in the cart increases its quantity.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId]
+              properties:
+                productId: { type: integer }
+                quantity: { type: integer, minimum: 1, maximum: 99, default: 1 }
+                size: { type: string, example: M }
+      responses:
+        '201': { description: Updated cart, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Cart' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /cart/items/{itemId}:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Cart]
+      summary: Set a cart item's quantity (and optionally its size)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 99 }
+                size: { type: string }
+      responses:
+        '200': { description: Updated cart, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Cart' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Cart]
+      summary: Remove an item from the cart
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Updated cart, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Cart' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /payments:
+    post:
+      tags: [Payments]
+      summary: Create a PayPal order from the cart
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: PayPal order to approve in the client
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: { id: { type: string }, status: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /payments/{paypalOrderId}/capture:
+    parameters: [{ name: paypalOrderId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [Payments]
+      summary: Capture an approved PayPal order
+      description: Records the order and its invoice, updates stock and empties the cart. Idempotent per PayPal order id.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Order placed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: { orderId: { type: integer }, invoiceId: { type: integer }, folio: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List all orders (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Orders, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderSummary' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /invoices/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Invoices]
+      summary: Get an invoice (owner or admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Invoice, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Invoice' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/sales-summary:
+    get:
+      tags: [Reports]
+      summary: Daily, weekly and monthly sales (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Sales summary, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/SalesSummary' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/biweekly:
+    post:
+      tags: [Reports]
+      summary: Generate the report for the last 15 days (admin)
+      description: Returns 201 with a new report, or 200 with the one already generated today.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Existing report, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/BiweeklyReport' } } } } } }
+        '201': { description: New report, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/BiweeklyReport' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer } }
+    UserId: { name: userId, in: path, required: true, schema: { type: integer } }
+  responses:
+    ValidationError: { description: Invalid request, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: Missing or invalid credentials, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Forbidden: { description: Not allowed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: Conflict, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unprocessable: { description: A business rule was broken (stock, empty cart...), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    BadGateway: { description: PayPal failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string }
+            details:
+              type: array
+              items:
+                type: object
+                properties: { field: { type: string }, message: { type: string } }
+    RegisterRequest:
+      type: object
+      required: [firstName, lastName, email, address, password]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        address: { type: string }
+        password: { type: string, minLength: 8 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    SessionResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            token: { type: string }
+            userId: { type: integer }
+            roleId: { type: integer, description: '1 = admin, 2 = customer' }
+            cartId: { type: integer }
+    UserProfile:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        phone: { type: string, nullable: true }
+        role: { type: string }
+        roleId: { type: integer }
+        status: { type: string, enum: [active, inactive] }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        firstName: { type: string, nullable: true }
+        lastName: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        avatarUrl: { type: string, nullable: true }
+    UserSummary:
+      allOf:
+        - $ref: '#/components/schemas/UserProfile'
+        - type: object
+          properties:
+            orderCount: { type: integer }
+            totalSpent: { type: number }
+    ProductForm:
+      type: object
+      required: [name, description, price, sizes]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        price: { type: number, description: Price in córdobas (NIO) }
+        manufacturingCost: { type: number }
+        status: { type: string, enum: [available, sold_out] }
+        sizes: { type: string, description: 'JSON array: [{"name":"M","stock":5}]' }
+        keepImages: { type: string, description: 'JSON array of image URLs to keep (updates only)' }
+        images: { type: array, items: { type: string, format: binary }, maxItems: 10 }
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        price: { type: number }
+        manufacturingCost: { type: number }
+        status: { type: string, enum: [available, sold_out] }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        images: { type: array, items: { type: string } }
+        sizes:
+          type: array
+          items:
+            type: object
+            properties: { id: { type: integer }, name: { type: string }, stock: { type: integer } }
+    Cart:
+      type: object
+      properties:
+        id: { type: integer }
+        total: { type: number }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              productId: { type: integer }
+              name: { type: string }
+              description: { type: string }
+              unitPrice: { type: number }
+              quantity: { type: integer }
+              lineTotal: { type: number }
+              size: { type: object, nullable: true, properties: { id: { type: integer }, name: { type: string } } }
+              imageUrl: { type: string, nullable: true }
+              hoverImageUrl: { type: string, nullable: true }
+    OrderSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        paypalOrderId: { type: string }
+        invoiceId: { type: integer, nullable: true }
+        customerName: { type: string }
+        products: { type: array, items: { type: string } }
+        itemCount: { type: integer }
+        status: { type: string }
+        total: { type: number }
+        currency: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    OrderDetail:
+      type: object
+      properties:
+        id: { type: integer }
+        paypalOrderId: { type: string }
+        invoiceId: { type: integer, nullable: true }
+        status: { type: string }
+        total: { type: number }
+        currency: { type: string, nullable: true }
+        payerEmail: { type: string, nullable: true }
+        payerName: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              productId: { type: integer }
+              productName: { type: string }
+              size: { type: string, nullable: true }
+              quantity: { type: integer }
+              unitPriceUsd: { type: number }
+              subtotalUsd: { type: number }
+    Invoice:
+      type: object
+      properties:
+        id: { type: integer }
+        folio: { type: string }
+        orderId: { type: integer }
+        issuedAt: { type: string, format: date-time }
+        customerName: { type: string }
+        address: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        paymentMethod: { type: string, nullable: true }
+        total: { type: number }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              orderItemId: { type: integer }
+              productId: { type: integer }
+              productName: { type: string }
+              description: { type: string }
+              size: { type: string, nullable: true }
+              quantity: { type: integer }
+              unitPriceUsd: { type: number }
+              subtotalUsd: { type: number }
+              imageUrl: { type: string, nullable: true }
+              hoverImageUrl: { type: string, nullable: true }
+    SalesBucket:
+      type: object
+      properties:
+        period: { type: string, example: 2026-W50 }
+        total: { type: number }
+        orders: { type: integer }
+    SalesSummary:
+      type: object
+      properties:
+        daily: { type: array, items: { $ref: '#/components/schemas/SalesBucket' } }
+        weekly: { type: array, items: { $ref: '#/components/schemas/SalesBucket' } }
+        monthly: { type: array, items: { $ref: '#/components/schemas/SalesBucket' } }
+        dailyTotal: { type: number }
+        weeklyTotal: { type: number }
+        monthlyTotal: { type: number }
+        allTimeTotal: { type: number }
+    BiweeklyReport:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        generatedAt: { type: string, format: date-time }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        totalSales: { type: number }
+        unitsSold: { type: integer }
+        ordersProcessed: { type: integer }
+        dailyAverage: { type: number }
+        dailySales:
+          type: array
+          items: { type: object, properties: { date: { type: string, format: date-time }, totalSales: { type: number } } }
+        productBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              productName: { type: string }
+              quantitySold: { type: integer }
+              totalAmount: { type: number }
+              percentage: { type: number }
