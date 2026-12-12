@@ -3,8 +3,10 @@ info:
   title: Valyrio API
   version: 2.0.0
   description: |
-    REST API for the Valyrio store: catalog, cart, PayPal checkout, orders,
-    invoices, users and sales reports.
+    REST API for the Valyrio store: catalog, cart, checkout (PayPal or WhatsApp),
+    order tracking, invoices, users and sales reports.
+
+    Anyone can browse the catalog. Adding to the cart and buying need an account.
 
     Successful responses are wrapped as `{ "data": ... }`.
     Errors are `{ "error": { "code", "message", "details?" } }`.
@@ -88,29 +90,17 @@ paths:
         '204': { description: Password updated }
         '400': { $ref: '#/components/responses/ValidationError' }
 
-  /users:
+  /me:
     get:
       tags: [Users]
-      summary: List users with their order totals (admin)
+      summary: Get my profile
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: Users, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/UserSummary' } } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /users/{userId}:
-    parameters: [{ $ref: '#/components/parameters/UserId' }]
-    get:
-      tags: [Users]
-      summary: Get a user profile (own profile, or any for admins)
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: Profile, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Users]
-      summary: Update a user profile
+      summary: Update my profile
       description: Send only the fields to change. The avatar is an optional image file.
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -126,17 +116,89 @@ paths:
                 address: { type: string }
                 avatar: { type: string, format: binary }
       responses:
-        '200': { description: Updated profile, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /me/orders:
+    get:
+      tags: [Orders]
+      summary: My orders, newest first
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/OrderStatusFilter' }
+        - { $ref: '#/components/parameters/PaymentMethodFilter' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+      responses:
+        '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderListItem' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/invoices:
+    get:
+      tags: [Invoices]
+      summary: My invoices
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Invoices, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Invoice' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /users:
+    get:
+      tags: [Users]
+      summary: List users with their status and purchases (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
+        - { name: role, in: query, schema: { type: string, enum: [admin, customer] } }
+        - { name: search, in: query, description: Matches email, first name or last name, schema: { type: string } }
+      responses:
+        '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/UserSummary' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      summary: Create an admin (admin)
+      description: Admins are only created here (or by the seed script for the first one). Customers register themselves.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, email, password, firstName, lastName]
+              properties:
+                role: { type: string, enum: [admin] }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                firstName: { type: string }
+                lastName: { type: string }
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /users/{userId}:
+    parameters: [{ $ref: '#/components/parameters/UserId' }]
+    get:
+      tags: [Users]
+      summary: Get a user with their purchase totals (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserSummary' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /users/{userId}/status:
     parameters: [{ $ref: '#/components/parameters/UserId' }]
     patch:
       tags: [Users]
       summary: Activate or deactivate a user (admin)
+      description: A deactivated user is rejected on their next request, even with a valid token.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -147,30 +209,10 @@ paths:
               required: [status]
               properties: { status: { type: string, enum: [active, inactive] } }
       responses:
-        '200': { description: Updated profile, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UserProfile' } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /users/{userId}/orders:
-    parameters: [{ $ref: '#/components/parameters/UserId' }]
-    get:
-      tags: [Orders]
-      summary: List a user's orders
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: Orders, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderDetail' } } } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /users/{userId}/invoices:
-    parameters: [{ $ref: '#/components/parameters/UserId' }]
-    get:
-      tags: [Invoices]
-      summary: List a user's invoices
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: Invoices, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Invoice' } } } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
 
   /products:
     get:
@@ -235,8 +277,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Products]
-      summary: Take a product off sale (admin)
-      description: Products are marked `sold_out` instead of being removed, because past orders reference them.
+      summary: Archive a product (admin)
+      description: Archived products disappear from the catalog but stay in past orders, so nothing is ever deleted.
       security: [{ bearerAuth: [] }]
       responses:
         '204': { description: Removed from sale }
@@ -306,11 +348,22 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /payments:
+  /payments/paypal:
     post:
       tags: [Payments]
-      summary: Create a PayPal order from the cart
+      summary: Start a PayPal payment for the cart
+      description: |
+        Freezes the cart, prices and delivery data and creates the PayPal order.
+        PayPal charges that frozen amount in USD, whatever happens to the cart afterwards.
       security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delivery]
+              properties: { delivery: { $ref: '#/components/schemas/Delivery' } }
       responses:
         '201':
           description: PayPal order to approve in the client
@@ -322,16 +375,47 @@ paths:
                   data:
                     type: object
                     properties: { id: { type: string }, status: { type: string } }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '502': { $ref: '#/components/responses/BadGateway' }
-  /payments/{paypalOrderId}/capture:
+  /payments/paypal/{paypalOrderId}/capture:
     parameters: [{ name: paypalOrderId, in: path, required: true, schema: { type: string } }]
     post:
       tags: [Payments]
-      summary: Capture an approved PayPal order
-      description: Records the order and its invoice, updates stock and empties the cart. Idempotent per PayPal order id.
+      summary: Capture an approved PayPal payment
+      description: |
+        Only the user who started the payment can capture it, and the amount PayPal
+        charged must match the frozen one. Creates the order as `confirmed`, with its
+        invoice, updates stock and empties the cart. Safe to call again: a repeated or
+        retried capture returns the same order and never charges or records twice.
       security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Place an order to pay through WhatsApp
+      description: |
+        Creates the order from the cart as `pending_payment`, reserves the stock and empties the cart.
+        Open `whatsappUrl` to send the order to the store. An admin confirms the payment, which issues the invoice.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentMethod, delivery]
+              properties:
+                paymentMethod: { type: string, enum: [whatsapp] }
+                delivery: { $ref: '#/components/schemas/Delivery' }
       responses:
         '201':
           description: Order placed
@@ -342,21 +426,88 @@ paths:
                 properties:
                   data:
                     type: object
-                    properties: { orderId: { type: integer }, invoiceId: { type: integer }, folio: { type: string } }
+                    properties:
+                      order: { $ref: '#/components/schemas/Order' }
+                      whatsappUrl: { type: string, example: 'https://wa.me/50588887777?text=...' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-        '502': { $ref: '#/components/responses/BadGateway' }
-
-  /orders:
     get:
       tags: [Orders]
       summary: List all orders (admin)
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/OrderStatusFilter' }
+        - { $ref: '#/components/parameters/PaymentMethodFilter' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: userId, in: query, schema: { type: integer } }
       responses:
-        '200': { description: Orders, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderSummary' } } } } } } }
+        '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderListItem' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /orders/counts:
+    get:
+      tags: [Orders]
+      summary: How many orders are in each status (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: { type: integer }
+                    example: { pending_payment: 3, confirmed: 2, preparing: 1, out_for_delivery: 1, delivered: 40, cancelled: 2 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /orders/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Orders]
+      summary: Get an order with its tracking timeline (owner or admin)
+      description: Someone else's order answers 404.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /orders/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Orders]
+      summary: Move an order to its next status
+      description: |
+        Orders only move forward: `pending_payment → confirmed → preparing → out_for_delivery → delivered`.
+        `cancelled` is possible until delivery. An unpaid order must be `confirmed` first.
+        Admins can do every move. A customer can only cancel their own order while it is `pending_payment`.
+        Confirming issues the invoice; cancelling returns the stock (a paid PayPal order is flagged `refundPending`).
+        `nextStatuses` on the order lists the valid moves.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/OrderStatus' }
+                note: { type: string, maxLength: 300 }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /invoices/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
@@ -371,7 +522,7 @@ paths:
   /reports/sales-summary:
     get:
       tags: [Reports]
-      summary: Daily, weekly and monthly sales (admin)
+      summary: Daily, weekly and monthly sales in córdobas (admin). Counts paid, non-cancelled orders only.
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Sales summary, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/SalesSummary' } } } } } }
@@ -395,13 +546,19 @@ components:
   parameters:
     Id: { name: id, in: path, required: true, schema: { type: integer } }
     UserId: { name: userId, in: path, required: true, schema: { type: integer } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    OrderStatusFilter: { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+    PaymentMethodFilter: { name: paymentMethod, in: query, schema: { type: string, enum: [paypal, whatsapp] } }
+    From: { name: from, in: query, description: 'First day, YYYY-MM-DD, store time zone', schema: { type: string, format: date } }
+    To: { name: to, in: query, description: 'Last day included, YYYY-MM-DD, store time zone', schema: { type: string, format: date } }
   responses:
     ValidationError: { description: Invalid request, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Unauthorized: { description: Missing or invalid credentials, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Forbidden: { description: Not allowed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NotFound: { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Conflict: { description: Conflict, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    Unprocessable: { description: A business rule was broken (stock, empty cart...), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unprocessable: { description: A business rule was broken (stock, empty cart, amount mismatch...), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     BadGateway: { description: PayPal failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   schemas:
     Error:
@@ -463,7 +620,7 @@ components:
         - type: object
           properties:
             orderCount: { type: integer }
-            totalSpent: { type: number }
+            totalSpentNio: { type: number, description: Paid, non-cancelled orders only }
     ProductForm:
       type: object
       required: [name, description, price, sizes]
@@ -472,7 +629,7 @@ components:
         description: { type: string }
         price: { type: number, description: Price in córdobas (NIO) }
         manufacturingCost: { type: number }
-        status: { type: string, enum: [available, sold_out] }
+        status: { type: string, enum: [available, sold_out, archived], description: '`available` or `sold_out` follows the stock; `archived` hides the product' }
         sizes: { type: string, description: 'JSON array: [{"name":"M","stock":5}]' }
         keepImages: { type: string, description: 'JSON array of image URLs to keep (updates only)' }
         images: { type: array, items: { type: string, format: binary }, maxItems: 10 }
@@ -484,7 +641,7 @@ components:
         description: { type: string }
         price: { type: number }
         manufacturingCost: { type: number }
-        status: { type: string, enum: [available, sold_out] }
+        status: { type: string, enum: [available, sold_out, archived], description: '`available` or `sold_out` follows the stock; `archived` hides the product' }
         publishedAt: { type: string, format: date-time, nullable: true }
         images: { type: array, items: { type: string } }
         sizes:
@@ -512,31 +669,68 @@ components:
               size: { type: object, nullable: true, properties: { id: { type: integer }, name: { type: string } } }
               imageUrl: { type: string, nullable: true }
               hoverImageUrl: { type: string, nullable: true }
-    OrderSummary:
+    PageMeta:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    OrderStatus:
+      type: string
+      enum: [pending_payment, confirmed, preparing, out_for_delivery, delivered, cancelled]
+    Delivery:
+      type: object
+      required: [address, phone]
+      properties:
+        address: { type: string, minLength: 5, maxLength: 300 }
+        phone: { type: string, minLength: 8, maxLength: 30 }
+        notes: { type: string, maxLength: 500 }
+    Customer:
       type: object
       properties:
         id: { type: integer }
-        paypalOrderId: { type: string }
-        invoiceId: { type: integer, nullable: true }
-        customerName: { type: string }
-        products: { type: array, items: { type: string } }
+        name: { type: string }
+        email: { type: string }
+    OrderListItem:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string, example: VAL-000123 }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        paymentMethod: { type: string, enum: [paypal, whatsapp] }
+        total: { type: number, description: Amount in `currency` }
+        currency: { type: string, enum: [NIO, USD] }
+        totalNio: { type: number }
         itemCount: { type: integer }
-        status: { type: string }
-        total: { type: number }
-        currency: { type: string, nullable: true }
+        products: { type: array, items: { type: string } }
+        customer: { $ref: '#/components/schemas/Customer' }
+        invoiceId: { type: integer, nullable: true }
         createdAt: { type: string, format: date-time }
-    OrderDetail:
+    Order:
       type: object
       properties:
         id: { type: integer }
-        paypalOrderId: { type: string }
-        invoiceId: { type: integer, nullable: true }
-        status: { type: string }
+        code: { type: string, example: VAL-000123 }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        nextStatuses: { type: array, items: { $ref: '#/components/schemas/OrderStatus' } }
+        paymentMethod: { type: string, enum: [paypal, whatsapp] }
         total: { type: number }
-        currency: { type: string, nullable: true }
+        currency: { type: string, enum: [NIO, USD] }
+        totalNio: { type: number }
+        exchangeRate: { type: number, nullable: true }
+        delivery:
+          type: object
+          properties:
+            address: { type: string, nullable: true }
+            phone: { type: string, nullable: true }
+            notes: { type: string, nullable: true }
         payerEmail: { type: string, nullable: true }
         payerName: { type: string, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
+        invoiceId: { type: integer, nullable: true }
+        refundPending: { type: boolean, description: A paid PayPal order was cancelled and must be refunded in PayPal }
+        customer: { $ref: '#/components/schemas/Customer' }
         items:
           type: array
           items:
@@ -547,8 +741,19 @@ components:
               productName: { type: string }
               size: { type: string, nullable: true }
               quantity: { type: integer }
-              unitPriceUsd: { type: number }
-              subtotalUsd: { type: number }
+              unitPrice: { type: number }
+              subtotal: { type: number }
+              imageUrl: { type: string, nullable: true }
+        timeline:
+          type: array
+          description: Tracking history, oldest first
+          items:
+            type: object
+            properties:
+              status: { $ref: '#/components/schemas/OrderStatus' }
+              note: { type: string, nullable: true }
+              actor: { type: string, nullable: true }
+              createdAt: { type: string, format: date-time }
     Invoice:
       type: object
       properties:
@@ -561,6 +766,7 @@ components:
         phone: { type: string, nullable: true }
         paymentMethod: { type: string, nullable: true }
         total: { type: number }
+        currency: { type: string, enum: [NIO, USD], description: Currency of every amount }
         items:
           type: array
           items:
@@ -573,8 +779,8 @@ components:
               description: { type: string }
               size: { type: string, nullable: true }
               quantity: { type: integer }
-              unitPriceUsd: { type: number }
-              subtotalUsd: { type: number }
+              unitPrice: { type: number }
+              subtotal: { type: number }
               imageUrl: { type: string, nullable: true }
               hoverImageUrl: { type: string, nullable: true }
     SalesBucket:

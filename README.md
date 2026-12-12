@@ -60,34 +60,90 @@ Business rules live in `application/` and are tested with in-memory fakes, so th
 - **Validation:** every body, query and path parameter goes through zod.
 - **Fields:** English camelCase in the API. Database table and column names are unchanged (Prisma `@@map`/`@map`).
 
+## How buying works
+
+Anyone can browse products. Adding to the cart and buying need an account (email and password, or Google).
+Customers in Nicaragua often prefer to pay through the store's WhatsApp, so both ways are supported:
+
+| | PayPal | WhatsApp |
+|---|---|---|
+| Start | `POST /payments/paypal` (freezes cart, prices and delivery data) | `POST /orders` with `paymentMethod: "whatsapp"` |
+| Then | The client approves in PayPal, then `POST /payments/paypal/{id}/capture` | Open the returned `whatsappUrl`; an admin confirms the payment |
+| Order starts as | `confirmed` (paid), invoice issued | `pending_payment`, stock reserved |
+| Currency | Charged in USD, stored with the exchange rate used | Córdobas |
+
+PayPal safety: the capture only works for the user who started the payment, the amount PayPal charged must equal the
+frozen one, and repeating or retrying a capture returns the same order (it never records a sale twice).
+
+### Order tracking
+
+```
+pending_payment ─► confirmed ─► preparing ─► out_for_delivery ─► delivered
+        └──────────────┴────────────┴─────────────┴──► cancelled
+```
+
+Orders only move forward. An admin moves them with `PATCH /orders/{id}/status` (optional `note`, e.g. the courier's
+name). Every change is saved in the order's `timeline`, which the customer sees in `GET /orders/{id}`.
+Confirming an order issues its invoice. Cancelling returns the stock; a cancelled PayPal order is flagged
+`refundPending` and must be refunded by hand in PayPal. A customer can cancel their own order only while it is
+`pending_payment`. Reports count only paid, non-cancelled orders, in córdobas.
+
+### Admins
+
+Customers register themselves. Admins are created by another admin with `POST /users` (`role: "admin"`).
+The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` and run `npm run seed`.
+
 ## Endpoints
 
 | Method | Path | Access |
 |---|---|---|
 | POST | `/auth/register`, `/auth/login`, `/auth/google` | public |
 | POST | `/auth/forgot-password`, `/auth/reset-password` | public |
-| GET | `/users` | admin |
-| GET, PATCH | `/users/{userId}` | owner or admin |
+| GET, PATCH | `/me` | signed in |
+| GET | `/me/orders`, `/me/invoices` | signed in |
+| GET, POST | `/users` (filters: `status`, `role`, `search`; POST creates an admin) | admin |
+| GET | `/users/{userId}` (with purchase totals) | admin |
 | PATCH | `/users/{userId}/status` | admin |
-| GET | `/users/{userId}/orders`, `/users/{userId}/invoices` | owner or admin |
 | GET | `/products`, `/products/{id}` | public |
-| POST, PUT, DELETE | `/products`, `/products/{id}` | admin |
+| POST, PUT, DELETE | `/products`, `/products/{id}` (DELETE archives) | admin |
 | GET | `/products/inventory-summary` | admin |
 | GET | `/cart` | customer |
 | POST, PATCH, DELETE | `/cart/items`, `/cart/items/{itemId}` | customer |
-| POST | `/payments`, `/payments/{paypalOrderId}/capture` | customer |
-| GET | `/orders` | admin |
+| POST | `/payments/paypal`, `/payments/paypal/{paypalOrderId}/capture` | customer |
+| POST | `/orders` (WhatsApp checkout) | customer |
+| GET | `/orders` (filters: `status`, `paymentMethod`, `userId`, `from`, `to`), `/orders/counts` | admin |
+| GET | `/orders/{id}` | owner or admin |
+| PATCH | `/orders/{id}/status` | admin (customer: cancel own unpaid order) |
 | GET | `/invoices/{id}` | owner or admin |
 | GET | `/reports/sales-summary` | admin |
 | POST | `/reports/biweekly` | admin |
+
+Lists are paginated: `?page=1&limit=20`, answered as `{ data, meta: { page, limit, total } }`.
+
+## Upgrading from the previous version (breaking)
+
+| Before | Now |
+|---|---|
+| `GET, PATCH /users/{userId}` (own profile) | `GET, PATCH /me` |
+| `GET /users/{userId}/orders` | `GET /me/orders` (admin: `GET /orders?userId=`) |
+| `GET /users/{userId}/invoices` | `GET /me/invoices` |
+| `POST /payments` | `POST /payments/paypal` with `{ delivery }` |
+| `POST /payments/{id}/capture` | `POST /payments/paypal/{id}/capture` (returns the full order) |
+| `GET /orders` (array) | `GET /orders` (paginated, filters) |
+| `DELETE /products/{id}` marked the product sold out | archives it (`status: "archived"`) |
+| Sales reports in USD | Córdobas, paid orders only, store time zone |
+
+New required setting: `STORE_WHATSAPP_NUMBER`. `JWT_EXPIRES_IN` now defaults to `7d`.
+The migration turns every existing order into a `delivered` PayPal order in USD, with its total in córdobas
+estimated at 36.5 per dollar.
 
 ## Migrating from the old API (breaking)
 
 | Before | Now |
 |---|---|
 | `/api/auth/*` | `/api/v1/auth/*` (`/auth/reset-password/:token` → body `{ token, newPassword }`) |
-| `GET /api/user/profile/:id` | `GET /api/v1/users/{userId}` |
-| `PUT /api/user/updateuserdata/:id` | `PATCH /api/v1/users/{userId}` (file field `avatar`) |
+| `GET /api/user/profile/:id` | `GET /api/v1/me` |
+| `PUT /api/user/updateuserdata/:id` | `PATCH /api/v1/me` (file field `avatar`) |
 | `GET /api/user/AllUsers/` | `GET /api/v1/users` |
 | `PUT /api/user/State/` | `PATCH /api/v1/users/{userId}/status` with `{ status: "active" \| "inactive" }` |
 | `GET /api/products/resumenInventario` | `GET /api/v1/products/inventory-summary` |
@@ -95,12 +151,12 @@ Business rules live in `application/` and are tested with in-memory fakes, so th
 | `POST /api/products/carrito` | `POST /api/v1/cart/items` |
 | `PUT /api/products/updateProductItem/:id` | `PATCH /api/v1/cart/items/{itemId}` |
 | `DELETE /api/products/carrito/:cartId/item/:itemId` | `DELETE /api/v1/cart/items/{itemId}` |
-| `GET /api/orders/all/:userId` | `GET /api/v1/users/{userId}/orders` |
+| `GET /api/orders/all/:userId` | `GET /api/v1/me/orders` |
 | `GET /api/orders/all/` | `GET /api/v1/orders` |
-| `GET /api/invoices/all/:userId` | `GET /api/v1/users/{userId}/invoices` |
+| `GET /api/invoices/all/:userId` | `GET /api/v1/me/invoices` |
 | `GET /api/invoices/factura/:id` | `GET /api/v1/invoices/{id}` (single object, not an array) |
-| `POST /api/payments/orders` | `POST /api/v1/payments` |
-| `POST /api/payments/orders/:id/capture` | `POST /api/v1/payments/{paypalOrderId}/capture` |
+| `POST /api/payments/orders` | `POST /api/v1/payments/paypal` |
+| `POST /api/payments/orders/:id/capture` | `POST /api/v1/payments/paypal/{paypalOrderId}/capture` |
 | `GET /api/stats/ventas-mensuales` | `GET /api/v1/reports/sales-summary` |
 | `POST /api/stats/generarReporteQuincenal` | `POST /api/v1/reports/biweekly` |
 
