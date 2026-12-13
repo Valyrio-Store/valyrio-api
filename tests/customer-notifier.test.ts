@@ -5,7 +5,17 @@ import { EmailMessage, EmailSender } from "../src/modules/notifications/domain/e
 import { AbandonedCart, AbandonedCartSource } from "../src/modules/notifications/domain/abandoned-cart";
 import { Order } from "../src/modules/orders/domain/order";
 
-const brand: Brand = { storeName: "V", tagline: "t", color: "#000000", logoUrl: null, frontendUrl: "https://v.example.com" };
+const brand: Brand = {
+  storeName: "V",
+  tagline: "t",
+  frontendUrl: "https://v.example.com",
+  logoSrc: "cid:valyrio-logo",
+  instagramHandle: "v",
+  whatsappNumber: "50581450473",
+  address: "Calle 1",
+  city: "Managua",
+  freeShippingFrom: 1500,
+};
 
 class RecordingSender implements EmailSender {
   sent: EmailMessage[] = [];
@@ -31,6 +41,7 @@ const order = (overrides: Partial<Order> = {}): Order =>
     refundPending: false,
     courier: null,
     customer: { id: 1, name: "Ana", email: "ana@example.com" },
+    delivery: { address: "Km 8", phone: "88887777", notes: null },
     items: [{ id: 1, productId: 1, productName: "Anillo", size: "M", quantity: 2, unitPrice: 500, subtotal: 1000, imageUrl: null }],
     ...overrides,
   }) as unknown as Order;

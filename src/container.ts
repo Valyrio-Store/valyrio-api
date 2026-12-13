@@ -9,7 +9,6 @@ import { AuthService } from "./modules/auth/application/auth.service";
 import { BcryptPasswordHasher } from "./modules/auth/infrastructure/bcrypt-password-hasher";
 import { GoogleAuthTokenVerifier } from "./modules/auth/infrastructure/google-token-verifier";
 import { JwtTokenService } from "./modules/auth/infrastructure/jwt-token-service";
-import { NodemailerPasswordResetMailer } from "./modules/auth/infrastructure/nodemailer-password-reset-mailer";
 import { AuthController } from "./modules/auth/presentation/auth.controller";
 import { createAuthRoutes } from "./modules/auth/presentation/auth.routes";
 
@@ -28,7 +27,8 @@ import { OrderService } from "./modules/orders/application/order.service";
 import { EmailCustomerNotifier, AbandonedCartReminders } from "./modules/notifications/application/customer-notifier.service";
 import { NodemailerEmailSender } from "./modules/notifications/infrastructure/nodemailer-email-sender";
 import { PrismaAbandonedCartSource } from "./modules/notifications/infrastructure/prisma-abandoned-cart.source";
-import { Brand } from "./modules/notifications/domain/brand";
+import { Brand, BUNDLED_LOGO } from "./modules/notifications/domain/brand";
+import { TemplatedPasswordResetMailer } from "./modules/notifications/infrastructure/templated-password-reset-mailer";
 import { PrismaCourierDirectory } from "./modules/orders/infrastructure/prisma-courier-directory";
 import { PrismaOrderRepository } from "./modules/orders/infrastructure/prisma-order.repository";
 import { OrderController } from "./modules/orders/presentation/order.controller";
@@ -58,9 +58,13 @@ import { createUserRoutes } from "./modules/users/presentation/user.routes";
 const brand = (): Brand => ({
   storeName: env.STORE_NAME,
   tagline: env.STORE_TAGLINE,
-  color: env.STORE_BRAND_COLOR,
-  logoUrl: env.STORE_LOGO_URL,
   frontendUrl: env.FRONTEND_URL,
+  logoSrc: env.STORE_LOGO_URL ?? BUNDLED_LOGO,
+  instagramHandle: env.STORE_INSTAGRAM,
+  whatsappNumber: env.STORE_WHATSAPP_NUMBER,
+  address: env.STORE_ADDRESS,
+  city: env.STORE_CITY,
+  freeShippingFrom: env.STORE_FREE_SHIPPING_FROM,
 });
 
 const emailSender = () =>
@@ -100,12 +104,7 @@ export function buildRouters(): Router[] {
     hasher,
     new JwtTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN),
     new GoogleAuthTokenVerifier(env.GOOGLE_CLIENT_ID),
-    new NodemailerPasswordResetMailer({
-      user: env.MAIL_USER,
-      pass: env.MAIL_PASS,
-      fromName: env.MAIL_FROM_NAME,
-      frontendUrl: env.FRONTEND_URL,
-    }),
+    new TemplatedPasswordResetMailer(emailSender(), brand()),
     cartService,
     undefined,
     notifier,

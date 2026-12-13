@@ -39,6 +39,7 @@ export class EmailCustomerNotifier implements CustomerNotifier {
         paymentMethod: order.paymentMethod,
         total: order.totalNio,
         items: toEmailItems(order),
+        delivery: order.delivery,
         whatsappUrl,
       }),
     );
@@ -53,6 +54,7 @@ export class EmailCustomerNotifier implements CustomerNotifier {
         orderId: order.id,
         status: order.status as "confirmed" | "preparing" | "out_for_delivery" | "delivered" | "cancelled",
         courier: order.courier,
+        delivery: order.delivery,
         refundPending: order.refundPending,
       }),
     );

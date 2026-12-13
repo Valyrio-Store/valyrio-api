@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import nodemailer, { Transporter } from "nodemailer";
+import { BUNDLED_LOGO } from "../domain/brand";
 import { EmailMessage, EmailSender } from "../domain/email";
 
 interface SmtpConfig {
@@ -6,6 +9,9 @@ interface SmtpConfig {
   pass: string;
   fromName: string;
 }
+
+/** The logo that ships with the API (repo root `assets/`, same place in `src` and in the build). */
+const LOGO_FILE = path.resolve(__dirname, "../../../../assets/email/logo.png");
 
 export class NodemailerEmailSender implements EmailSender {
   private readonly transporter: Transporter;
@@ -15,15 +21,21 @@ export class NodemailerEmailSender implements EmailSender {
       service: "gmail",
       auth: { user: config.user, pass: config.pass },
     });
+    if (!fs.existsSync(LOGO_FILE)) console.warn(`[notifications] logo not found at ${LOGO_FILE}: emails will go without it`);
   }
 
   async send(message: EmailMessage): Promise<void> {
+    // The logo travels inside the email, so it shows even when the client blocks remote images.
+    const usesBundledLogo = message.html.includes(BUNDLED_LOGO) && fs.existsSync(LOGO_FILE);
     await this.transporter.sendMail({
       from: `"${this.config.fromName}" <${this.config.user}>`,
       to: message.to,
       subject: message.subject,
       html: message.html,
       text: message.text,
+      attachments: usesBundledLogo
+        ? [{ filename: "valyrio.png", path: LOGO_FILE, cid: BUNDLED_LOGO.replace("cid:", ""), contentDisposition: "inline" }]
+        : [],
     });
   }
 }

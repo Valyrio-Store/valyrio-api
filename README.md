@@ -107,7 +107,11 @@ The store writes to customers at these moments (no code change needed for any of
 | Status changes to confirmed, preparing, out for delivery, delivered, cancelled | Status update (out for delivery names the courier) |
 | Cart idle for 3 days | One reminder with the cart contents |
 
-Look: `STORE_NAME`, `STORE_TAGLINE`, `STORE_BRAND_COLOR` and `STORE_LOGO_URL` (public URL). Links go to `FRONTEND_URL`.
+Design: black and gold on ivory, the colors of the storefront, with the Valyrio logo (`assets/email/logo.png`, sent inside
+each email so it shows even when the client blocks images), a progress bar for order status, and the store's Instagram,
+WhatsApp and address in the footer. Those details come from `STORE_NAME`, `STORE_TAGLINE`, `STORE_INSTAGRAM`, `STORE_ADDRESS`,
+`STORE_CITY`, `STORE_FREE_SHIPPING_FROM` and `STORE_WHATSAPP_NUMBER`. `STORE_LOGO_URL` replaces the bundled logo. Links go to `FRONTEND_URL`.
+The password recovery email uses the same design.
 Sending uses the Gmail account in `MAIL_USER`/`MAIL_PASS`. A failed email is logged and never fails the request that caused it.
 
 The abandoned-cart reminder is not triggered by a request, so it needs a daily scheduler that runs:
