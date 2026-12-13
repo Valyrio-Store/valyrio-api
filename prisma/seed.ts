@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -8,14 +9,44 @@ const roles = [
   { id: 2, description: "Cliente" },
 ];
 
-async function main(): Promise<void> {
+async function seedRoles(): Promise<void> {
   for (const role of roles) {
     await prisma.role.upsert({ where: { id: role.id }, update: {}, create: role });
   }
   console.log("Roles seeded");
 }
 
-main()
+/**
+ * Creates the first admin from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD, so a
+ * fresh database does not need a hand-written INSERT. Later admins are created
+ * from the API (POST /users). Nothing happens when the variables are not set,
+ * and an existing account is never changed.
+ */
+async function seedFirstAdmin(): Promise<void> {
+  const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!email || !password) return;
+  if (password.length < 8) throw new Error("SEED_ADMIN_PASSWORD must be at least 8 characters");
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    console.log(`Admin ${email} already exists, left untouched`);
+    return;
+  }
+
+  await prisma.user.create({
+    data: {
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      roleId: 1,
+      profile: { create: { firstName: "Admin", lastName: "Valyrio", address: "" } },
+    },
+  });
+  console.log(`Admin ${email} created`);
+}
+
+seedRoles()
+  .then(seedFirstAdmin)
   .catch((error) => {
     console.error("Seed failed:", error);
     process.exitCode = 1;

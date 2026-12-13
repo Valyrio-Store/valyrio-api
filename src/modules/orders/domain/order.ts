@@ -1,14 +1,35 @@
-export interface OrderSummary {
+export type OrderStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "preparing"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled";
+
+export type PaymentMethod = "paypal" | "whatsapp";
+
+export const ORDER_STATUSES: OrderStatus[] = [
+  "pending_payment",
+  "confirmed",
+  "preparing",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+];
+
+/** Orders that count as sales: paid and not cancelled. */
+export const PAID_STATUSES: OrderStatus[] = ["confirmed", "preparing", "out_for_delivery", "delivered"];
+
+export interface Delivery {
+  address: string | null;
+  phone: string | null;
+  notes: string | null;
+}
+
+export interface OrderCustomer {
   id: number;
-  paypalOrderId: string;
-  invoiceId: number | null;
-  customerName: string;
-  products: string[];
-  itemCount: number;
-  status: string;
-  total: number;
-  currency: string | null;
-  createdAt: Date;
+  name: string;
+  email: string;
 }
 
 export interface OrderLine {
@@ -17,19 +38,59 @@ export interface OrderLine {
   productName: string;
   size: string | null;
   quantity: number;
-  unitPriceUsd: number;
-  subtotalUsd: number;
+  unitPrice: number;
+  subtotal: number;
+  imageUrl: string | null;
 }
 
-export interface OrderDetail {
+export interface TimelineEntry {
+  status: OrderStatus;
+  note: string | null;
+  /** Who made the change; null when the system did. */
+  actor: string | null;
+  createdAt: Date;
+}
+
+export interface Order {
   id: number;
-  paypalOrderId: string;
-  invoiceId: number | null;
-  status: string;
+  code: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  /** Amount charged, in `currency`. */
   total: number;
-  currency: string | null;
+  currency: string;
+  /** Total in córdobas, whatever the payment currency was. */
+  totalNio: number;
+  exchangeRate: number | null;
+  delivery: Delivery;
   payerEmail: string | null;
   payerName: string | null;
+  paidAt: Date | null;
   createdAt: Date;
+  invoiceId: number | null;
+  /** A paid PayPal order was cancelled: the money must be refunded in PayPal. */
+  refundPending: boolean;
+  /** Statuses the order can move to next. */
+  nextStatuses: OrderStatus[];
+  customer: OrderCustomer;
   items: OrderLine[];
+  timeline: TimelineEntry[];
 }
+
+export interface OrderListItem {
+  id: number;
+  code: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  total: number;
+  currency: string;
+  totalNio: number;
+  itemCount: number;
+  products: string[];
+  customer: OrderCustomer;
+  invoiceId: number | null;
+  createdAt: Date;
+}
+
+/** The number customers and admins quote: `VAL-000123`. */
+export const orderCode = (id: number): string => `VAL-${String(id).padStart(6, "0")}`;

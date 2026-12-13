@@ -1,5 +1,5 @@
 import { BusinessRuleError, NotFoundError, ValidationError } from "../../../shared/domain/errors";
-import { Product, ProductSize } from "../../products/domain/product";
+import { isPurchasable, Product, ProductSize } from "../../products/domain/product";
 import { ProductRepository } from "../../products/domain/product.repository";
 import { Cart, CartItemRef } from "../domain/cart";
 import { CartRepository } from "../domain/cart.repository";
@@ -88,8 +88,8 @@ export class CartService {
 
   private async getSellableProduct(productId: number): Promise<Product> {
     const product = await this.products.findById(productId);
-    if (!product) throw new NotFoundError("Product");
-    if (product.status === "sold_out") throw new BusinessRuleError("Product is sold out");
+    if (!product || product.status === "archived") throw new NotFoundError("Product");
+    if (!isPurchasable(product)) throw new BusinessRuleError("Product is sold out");
     return product;
   }
 }

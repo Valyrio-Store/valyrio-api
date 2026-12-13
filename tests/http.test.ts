@@ -7,7 +7,7 @@ import { ProductController } from "../src/modules/products/presentation/product.
 import { createProductRoutes } from "../src/modules/products/presentation/product.routes";
 import { UnauthorizedError } from "../src/shared/domain/errors";
 import { asyncHandler } from "../src/shared/http/async-handler";
-import { createAuthenticate } from "../src/shared/http/middlewares/authenticate";
+import { createAuthenticate, createOptionalAuthenticate } from "../src/shared/http/middlewares/authenticate";
 import { validate } from "../src/shared/http/middlewares/validate";
 import { ProductService } from "../src/modules/products/application/product.service";
 
@@ -17,10 +17,15 @@ const authenticate = createAuthenticate(async (token) => {
   throw new UnauthorizedError("Invalid or expired token");
 });
 
+const optionalAuthenticate = createOptionalAuthenticate(async (token) => {
+  if (token === "admin") return { id: 1, roleId: 1 };
+  throw new UnauthorizedError("Invalid or expired token");
+});
+
 const products = {
   list: async () => [{ id: 1, name: "Ring" }],
   getById: async () => ({ id: 1, name: "Ring" }),
-  remove: async () => undefined,
+  archive: async () => undefined,
 } as unknown as ProductService;
 
 const echo = express.Router();
@@ -39,7 +44,7 @@ echo.get(
 );
 
 const app = createApp({
-  routers: [createProductRoutes(new ProductController(products), authenticate), echo],
+  routers: [createProductRoutes(new ProductController(products), authenticate, optionalAuthenticate), echo],
   corsOrigins: ["http://localhost:5173"],
 });
 

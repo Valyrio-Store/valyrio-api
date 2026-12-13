@@ -1,0 +1,64 @@
+import { BusinessRuleError, NotFoundError } from "../../../shared/domain/errors";
+import { round2 } from "../../../shared/domain/money";
+import { CartRepository } from "../../cart/domain/cart.repository";
+import { isPurchasable } from "../../products/domain/product";
+import { ProductRepository } from "../../products/domain/product.repository";
+
+export interface PlannedLine {
+  productId: number;
+  productName: string;
+  description: string;
+  sizeId: number | null;
+  sizeName: string | null;
+  quantity: number;
+  /** Catalog price, in córdobas. */
+  unitPrice: number;
+  subtotal: number;
+}
+
+export interface CheckoutPlan {
+  lines: PlannedLine[];
+  totalNio: number;
+}
+
+/**
+ * Turns the user's cart into what will be bought, checking that every line is
+ * still on sale and in stock. Shared by the WhatsApp and PayPal checkouts so
+ * both apply exactly the same rules.
+ */
+export class CheckoutPlanner {
+  constructor(
+    private readonly carts: CartRepository,
+    private readonly products: ProductRepository,
+  ) {}
+
+  async plan(userId: number): Promise<CheckoutPlan> {
+    const cart = await this.carts.findByUser(userId);
+    if (!cart || cart.items.length === 0) throw new BusinessRuleError("The cart is empty");
+
+    const lines: PlannedLine[] = [];
+    for (const item of cart.items) {
+      const product = await this.products.findById(item.productId);
+      if (!product || product.status === "archived") throw new NotFoundError(`Product "${item.name}"`);
+      if (!isPurchasable(product)) throw new BusinessRuleError(`${product.name} is sold out`);
+
+      const size = item.size ? product.sizes.find((candidate) => candidate.id === item.size?.id) : undefined;
+      if (item.size && !size) throw new BusinessRuleError(`Size ${item.size.name} of ${product.name} is no longer offered`);
+      if (size && size.stock < item.quantity) {
+        throw new BusinessRuleError(`Only ${size.stock} units left of ${product.name} (${size.name})`);
+      }
+
+      lines.push({
+        productId: product.id,
+        productName: product.name,
+        description: product.description,
+        sizeId: size?.id ?? null,
+        sizeName: size?.name ?? null,
+        quantity: item.quantity,
+        unitPrice: product.price,
+        subtotal: round2(product.price * item.quantity),
+      });
+    }
+    return { lines, totalNio: round2(lines.reduce((sum, line) => sum + line.subtotal, 0)) };
+  }
+}

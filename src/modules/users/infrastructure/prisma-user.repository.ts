@@ -1,5 +1,16 @@
 import { Prisma, PrismaClient } from "@prisma/client";
-import { NewUser, ProfileChanges, UserAccount, UserProfile, UserStatus, UserSummary } from "../domain/user";
+import { Page, PageRequest, skip } from "../../../shared/application/pagination";
+import { Role } from "../../../shared/domain/roles";
+import { PAID_STATUSES } from "../../orders/domain/order";
+import {
+  NewUser,
+  ProfileChanges,
+  UserAccount,
+  UserFilter,
+  UserProfile,
+  UserStatus,
+  UserSummary,
+} from "../domain/user";
 import { UserRepository } from "../domain/user.repository";
 
 const DB_STATUS: Record<UserStatus, string> = { active: "Activo", inactive: "Inactivo" };
@@ -29,6 +40,31 @@ const toProfile = (user: UserWithProfile): UserProfile => ({
   lastName: user.profile?.lastName ?? null,
   address: user.profile?.address ?? null,
   avatarUrl: user.profile?.avatarUrl ?? null,
+});
+
+const summaryInclude = {
+  ...profileInclude,
+  orders: { where: { status: { in: PAID_STATUSES } }, select: { totalNio: true } },
+} satisfies Prisma.UserInclude;
+
+const toSummary = (user: Prisma.UserGetPayload<{ include: typeof summaryInclude }>): UserSummary => ({
+  ...toProfile(user),
+  orderCount: user.orders.length,
+  totalSpentNio: user.orders.reduce((sum, order) => sum + order.totalNio.toNumber(), 0),
+});
+
+const toWhere = (filter: UserFilter): Prisma.UserWhereInput => ({
+  ...(filter.status ? { status: DB_STATUS[filter.status] } : {}),
+  ...(filter.role ? { roleId: filter.role === "admin" ? Role.ADMIN : { not: Role.ADMIN } } : {}),
+  ...(filter.search
+    ? {
+        OR: [
+          { email: { contains: filter.search, mode: "insensitive" } },
+          { profile: { firstName: { contains: filter.search, mode: "insensitive" } } },
+          { profile: { lastName: { contains: filter.search, mode: "insensitive" } } },
+        ],
+      }
+    : {}),
 });
 
 export class PrismaUserRepository implements UserRepository {
@@ -91,16 +127,24 @@ export class PrismaUserRepository implements UserRepository {
     return user && toProfile(user);
   }
 
-  async listSummaries(): Promise<UserSummary[]> {
-    const users = await this.db.user.findMany({
-      include: { ...profileInclude, orders: { select: { total: true } } },
-      orderBy: { id: "asc" },
-    });
-    return users.map((user) => ({
-      ...toProfile(user),
-      orderCount: user.orders.length,
-      totalSpent: user.orders.reduce((sum, order) => sum + order.total, 0),
-    }));
+  async list(filter: UserFilter, page: PageRequest): Promise<Page<UserSummary>> {
+    const where = toWhere(filter);
+    const [users, total] = await Promise.all([
+      this.db.user.findMany({
+        where,
+        include: summaryInclude,
+        orderBy: { id: "asc" },
+        skip: skip(page),
+        take: page.limit,
+      }),
+      this.db.user.count({ where }),
+    ]);
+    return { items: users.map(toSummary), total, page: page.page, limit: page.limit };
+  }
+
+  async findSummary(id: number): Promise<UserSummary | null> {
+    const user = await this.db.user.findUnique({ where: { id }, include: summaryInclude });
+    return user && toSummary(user);
   }
 
   async isEmailTaken(email: string, exceptUserId?: number): Promise<boolean> {

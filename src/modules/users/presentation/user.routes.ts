@@ -6,29 +6,29 @@ import { imageUpload } from "../../../shared/http/middlewares/upload";
 import { validate } from "../../../shared/http/middlewares/validate";
 import { userIdParamsSchema } from "../../../shared/http/schemas";
 import { UserController } from "./user.controller";
-import { updateProfileSchema, updateStatusSchema } from "./user.schemas";
+import { createAdminSchema, listUsersQuerySchema, updateProfileSchema, updateStatusSchema } from "./user.schemas";
 
 export function createUserRoutes(controller: UserController, authenticate: RequestHandler): Router {
   const router = Router();
+  const adminOnly = [authenticate, authorize(Role.ADMIN)];
 
-  router.get("/users", authenticate, authorize(Role.ADMIN), asyncHandler(controller.list));
-  router.get(
-    "/users/:userId",
-    authenticate,
-    validate({ params: userIdParamsSchema }),
-    asyncHandler(controller.getById),
-  );
+  // The signed-in user's own data
+  router.get("/me", authenticate, asyncHandler(controller.getMe));
   router.patch(
-    "/users/:userId",
+    "/me",
     authenticate,
     imageUpload.single("avatar"),
-    validate({ params: userIdParamsSchema, body: updateProfileSchema }),
-    asyncHandler(controller.update),
+    validate({ body: updateProfileSchema }),
+    asyncHandler(controller.updateMe),
   );
+
+  // Administration
+  router.get("/users", ...adminOnly, validate({ query: listUsersQuerySchema }), asyncHandler(controller.list));
+  router.post("/users", ...adminOnly, validate({ body: createAdminSchema }), asyncHandler(controller.createAdmin));
+  router.get("/users/:userId", ...adminOnly, validate({ params: userIdParamsSchema }), asyncHandler(controller.getById));
   router.patch(
     "/users/:userId/status",
-    authenticate,
-    authorize(Role.ADMIN),
+    ...adminOnly,
     validate({ params: userIdParamsSchema, body: updateStatusSchema }),
     asyncHandler(controller.updateStatus),
   );

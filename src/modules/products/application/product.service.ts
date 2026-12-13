@@ -1,14 +1,15 @@
 import { FileStorage, UploadedFile } from "../../../shared/application/file-storage";
-import { NotFoundError, ValidationError } from "../../../shared/domain/errors";
+import { AuthUser, isAdmin } from "../../../shared/domain/auth-user";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../../shared/domain/errors";
 import { InventorySummary, MAX_PRODUCT_IMAGES, Product, ProductStatus, SizeInput } from "../domain/product";
-import { ProductFilter, ProductRepository } from "../domain/product.repository";
+import { ProductRepository } from "../domain/product.repository";
 
 export interface ProductInput {
   name: string;
   description: string;
   price: number;
   manufacturingCost?: number;
-  status?: ProductStatus;
+  archived?: boolean;
   sizes: SizeInput[];
 }
 
@@ -25,13 +26,16 @@ export class ProductService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  list(filter?: ProductFilter): Promise<Product[]> {
-    return this.products.list(filter);
+  /** The public catalog. Only admins can look at archived products. */
+  list(requester: AuthUser | undefined, status?: ProductStatus): Promise<Product[]> {
+    if (status === "archived" && !(requester && isAdmin(requester))) throw new ForbiddenError();
+    return this.products.list({ status });
   }
 
-  async getById(id: number): Promise<Product> {
+  async getById(requester: AuthUser | undefined, id: number): Promise<Product> {
     const product = await this.products.findById(id);
-    if (!product) throw new NotFoundError("Product");
+    const canSeeArchived = requester ? isAdmin(requester) : false;
+    if (!product || (product.status === "archived" && !canSeeArchived)) throw new NotFoundError("Product");
     return product;
   }
 
@@ -51,7 +55,7 @@ export class ProductService {
         description: input.description,
         price: input.price,
         manufacturingCost: input.manufacturingCost ?? 0,
-        status: input.status ?? "available",
+        archived: input.archived ?? false,
         sizes: input.sizes,
         images: urls,
       },
@@ -60,7 +64,7 @@ export class ProductService {
   }
 
   async update(id: number, input: UpdateProductInput, newImages: UploadedFile[]): Promise<Product> {
-    const current = await this.getById(id);
+    const current = await this.getAny(id);
     assertUniqueSizes(input.sizes);
 
     const kept = (input.keepImages ?? current.images).filter((url) => current.images.includes(url));
@@ -73,7 +77,7 @@ export class ProductService {
       description: input.description,
       price: input.price,
       manufacturingCost: input.manufacturingCost ?? current.manufacturingCost,
-      status: input.status ?? current.status,
+      archived: input.archived ?? current.status === "archived",
       sizes: input.sizes,
       images: [...kept, ...uploaded],
     });
@@ -81,11 +85,17 @@ export class ProductService {
 
   /**
    * Products are never hard-deleted because past orders reference them.
-   * Deleting one takes it off sale.
+   * "Deleting" one archives it: it disappears from the store but stays in history.
    */
-  async remove(id: number): Promise<void> {
-    await this.getById(id);
-    await this.products.setStatus(id, "sold_out");
+  async archive(id: number): Promise<void> {
+    await this.getAny(id);
+    await this.products.setArchived(id, true);
+  }
+
+  private async getAny(id: number): Promise<Product> {
+    const product = await this.products.findById(id);
+    if (!product) throw new NotFoundError("Product");
+    return product;
   }
 
   private uploadAll(files: UploadedFile[]): Promise<string[]> {

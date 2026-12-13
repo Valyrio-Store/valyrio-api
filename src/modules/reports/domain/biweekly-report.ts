@@ -1,9 +1,12 @@
-import { addUtcDays, dayKey, SalePoint, startOfUtcDay } from "./sales-stats";
+import { round2 } from "../../../shared/domain/money";
+import { addDays, startOfLocalDay } from "../../../shared/domain/store-time";
+import { dayKey, SalePoint } from "./sales-stats";
 
 export interface ReportOrderItem {
   productName: string;
   quantity: number;
-  subtotalUsd: number;
+  /** Share of the order total, in córdobas. */
+  subtotalNio: number;
 }
 
 export interface ReportOrder extends SalePoint {
@@ -25,6 +28,7 @@ export interface DailySalesEntry {
 export interface BiweeklyReport {
   id: number;
   code: string;
+  currency: string;
   generatedAt: Date;
   from: Date;
   to: Date;
@@ -40,12 +44,10 @@ export type NewBiweeklyReport = Omit<BiweeklyReport, "id" | "generatedAt"> & { u
 
 export const REPORT_DAYS = 15;
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-
-/** The report window: the last 15 UTC days, today included. */
-export function reportWindow(now: Date): { from: Date; to: Date; end: Date } {
-  const to = startOfUtcDay(now);
-  return { from: addUtcDays(to, -(REPORT_DAYS - 1)), to, end: addUtcDays(to, 1) };
+/** The report window: the last 15 days of the store's time zone, today included. */
+export function reportWindow(now: Date, timeZone: string): { from: Date; to: Date; end: Date } {
+  const to = startOfLocalDay(now, timeZone);
+  return { from: addDays(to, -(REPORT_DAYS - 1)), to, end: addDays(to, 1) };
 }
 
 export function buildReport(
@@ -53,13 +55,14 @@ export function buildReport(
   window: { from: Date; to: Date },
   code: string,
   userId: number,
+  timeZone: string,
 ): NewBiweeklyReport {
   const totalSales = round2(orders.reduce((sum, order) => sum + order.total, 0));
   const unitsSold = orders.reduce((sum, order) => sum + order.items.reduce((s, item) => s + item.quantity, 0), 0);
 
   const daily = new Map<string, number>();
   for (const order of orders) {
-    const key = dayKey(order.createdAt);
+    const key = dayKey(order.createdAt, timeZone);
     daily.set(key, (daily.get(key) ?? 0) + order.total);
   }
 
@@ -68,7 +71,7 @@ export function buildReport(
     for (const item of order.items) {
       const entry = products.get(item.productName) ?? { quantity: 0, amount: 0 };
       entry.quantity += item.quantity;
-      entry.amount += item.subtotalUsd;
+      entry.amount += item.subtotalNio;
       products.set(item.productName, entry);
     }
   }
@@ -76,6 +79,7 @@ export function buildReport(
   return {
     userId,
     code,
+    currency: "NIO",
     from: window.from,
     to: window.to,
     totalSales,

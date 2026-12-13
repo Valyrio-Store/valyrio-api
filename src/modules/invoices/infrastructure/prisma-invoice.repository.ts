@@ -3,7 +3,7 @@ import { Invoice } from "../domain/invoice";
 import { InvoiceRepository } from "../domain/invoice.repository";
 
 const invoiceInclude = {
-  order: { select: { userId: true } },
+  order: { select: { userId: true, currency: true } },
   items: {
     orderBy: { id: "asc" },
     include: {
@@ -30,7 +30,8 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
   address: record.address,
   phone: record.phone,
   paymentMethod: record.paymentMethod,
-  total: record.total,
+  total: record.total.toNumber(),
+  currency: record.order.currency,
   items: record.items.map(({ id, orderItem }) => ({
     id,
     orderItemId: orderItem.id,
@@ -39,8 +40,8 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
     description: orderItem.product.description,
     size: orderItem.size?.name ?? null,
     quantity: orderItem.quantity,
-    unitPriceUsd: orderItem.unitPriceUsd,
-    subtotalUsd: orderItem.subtotalUsd,
+    unitPrice: orderItem.unitPrice.toNumber(),
+    subtotal: orderItem.subtotal.toNumber(),
     imageUrl: orderItem.product.images[0]?.url ?? null,
     hoverImageUrl: orderItem.product.images[1]?.url ?? null,
   })),

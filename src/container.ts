@@ -1,7 +1,7 @@
 import rateLimit from "express-rate-limit";
 import { Router } from "express";
 import { env } from "./config/env";
-import { createAuthenticate } from "./shared/http/middlewares/authenticate";
+import { createAuthenticate, createOptionalAuthenticate } from "./shared/http/middlewares/authenticate";
 import { prisma } from "./shared/infrastructure/prisma";
 import { SupabaseFileStorage } from "./shared/infrastructure/supabase-file-storage";
 
@@ -23,14 +23,15 @@ import { PrismaInvoiceRepository } from "./modules/invoices/infrastructure/prism
 import { InvoiceController } from "./modules/invoices/presentation/invoice.controller";
 import { createInvoiceRoutes } from "./modules/invoices/presentation/invoice.routes";
 
+import { CheckoutPlanner } from "./modules/orders/application/checkout-planner";
 import { OrderService } from "./modules/orders/application/order.service";
 import { PrismaOrderRepository } from "./modules/orders/infrastructure/prisma-order.repository";
 import { OrderController } from "./modules/orders/presentation/order.controller";
 import { createOrderRoutes } from "./modules/orders/presentation/order.routes";
 
-import { CheckoutService } from "./modules/payments/application/checkout.service";
+import { PayPalCheckoutService } from "./modules/payments/application/paypal-checkout.service";
 import { PayPalPaymentGateway } from "./modules/payments/infrastructure/paypal-payment-gateway";
-import { PrismaCheckoutRepository } from "./modules/payments/infrastructure/prisma-checkout.repository";
+import { PrismaPaymentRepository } from "./modules/payments/infrastructure/prisma-payment.repository";
 import { PaymentController } from "./modules/payments/presentation/payment.controller";
 import { createPaymentRoutes } from "./modules/payments/presentation/payment.routes";
 
@@ -53,13 +54,17 @@ import { createUserRoutes } from "./modules/users/presentation/user.routes";
 export function buildRouters(): Router[] {
   const storage = new SupabaseFileStorage(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
+  const hasher = new BcryptPasswordHasher();
   const userRepository = new PrismaUserRepository(prisma);
   const productRepository = new PrismaProductRepository(prisma);
-  const cartService = new CartService(new PrismaCartRepository(prisma), productRepository);
+  const cartRepository = new PrismaCartRepository(prisma);
+  const cartService = new CartService(cartRepository, productRepository);
+  const orderRepository = new PrismaOrderRepository(prisma);
+  const planner = new CheckoutPlanner(cartRepository, productRepository);
 
   const authService = new AuthService(
     userRepository,
-    new BcryptPasswordHasher(),
+    hasher,
     new JwtTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN),
     new GoogleAuthTokenVerifier(env.GOOGLE_CLIENT_ID),
     new NodemailerPasswordResetMailer({
@@ -71,6 +76,7 @@ export function buildRouters(): Router[] {
     cartService,
   );
   const authenticate = createAuthenticate((token) => authService.authenticate(token));
+  const optionalAuthenticate = createOptionalAuthenticate((token) => authService.authenticate(token));
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -80,32 +86,39 @@ export function buildRouters(): Router[] {
     message: { error: { code: "TOO_MANY_REQUESTS", message: "Too many attempts, try again later" } },
   });
 
-  const checkout = new CheckoutService(
-    new PrismaCheckoutRepository(prisma),
+  const orderService = new OrderService(orderRepository, planner, {
+    storeName: env.STORE_NAME,
+    whatsappNumber: env.STORE_WHATSAPP_NUMBER,
+    timeZone: env.STORE_TIMEZONE,
+  });
+
+  const paypalCheckout = new PayPalCheckoutService(
+    planner,
     new PayPalPaymentGateway({
       clientId: env.PAYPAL_CLIENT_ID,
       clientSecret: env.PAYPAL_CLIENT_SECRET,
       environment: env.PAYPAL_ENVIRONMENT,
     }),
-    productRepository,
-    userRepository,
+    new PrismaPaymentRepository(prisma),
+    orderRepository,
     env.EXCHANGE_RATE_NIO_PER_USD,
   );
 
   return [
     createAuthRoutes(new AuthController(authService), authLimiter),
     createUserRoutes(
-      new UserController(new UserService(userRepository, storage, env.SUPABASE_AVATARS_BUCKET)),
+      new UserController(new UserService(userRepository, storage, hasher, env.SUPABASE_AVATARS_BUCKET)),
       authenticate,
     ),
     createProductRoutes(
       new ProductController(new ProductService(productRepository, storage, env.SUPABASE_PRODUCTS_BUCKET)),
       authenticate,
+      optionalAuthenticate,
     ),
     createCartRoutes(new CartController(cartService), authenticate),
-    createPaymentRoutes(new PaymentController(checkout), authenticate),
-    createOrderRoutes(new OrderController(new OrderService(new PrismaOrderRepository(prisma))), authenticate),
+    createPaymentRoutes(new PaymentController(paypalCheckout), authenticate),
+    createOrderRoutes(new OrderController(orderService), authenticate),
     createInvoiceRoutes(new InvoiceController(new InvoiceService(new PrismaInvoiceRepository(prisma))), authenticate),
-    createReportRoutes(new ReportController(new ReportService(new PrismaReportRepository(prisma))), authenticate),
+    createReportRoutes(new ReportController(new ReportService(new PrismaReportRepository(prisma), env.STORE_TIMEZONE)), authenticate),
   ];
 }

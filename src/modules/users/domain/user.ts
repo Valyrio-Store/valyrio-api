@@ -24,10 +24,18 @@ export interface UserProfile {
   avatarUrl: string | null;
 }
 
-/** Profile plus purchase totals, for the admin user list. */
+/** Profile plus what the user has bought, for the admin. Only paid, non-cancelled orders count. */
 export interface UserSummary extends UserProfile {
   orderCount: number;
-  totalSpent: number;
+  /** In córdobas. */
+  totalSpentNio: number;
+}
+
+export interface UserFilter {
+  status?: UserStatus;
+  role?: "admin" | "customer";
+  /** Matches email, first name or last name. */
+  search?: string;
 }
 
 export interface NewUser {

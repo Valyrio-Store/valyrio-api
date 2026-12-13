@@ -1,4 +1,5 @@
-import { NewUser, ProfileChanges, UserAccount, UserProfile, UserStatus, UserSummary } from "./user";
+import { Page, PageRequest } from "../../../shared/application/pagination";
+import { NewUser, ProfileChanges, UserAccount, UserFilter, UserProfile, UserStatus, UserSummary } from "./user";
 
 export interface UserRepository {
   findAccountById(id: number): Promise<UserAccount | null>;
@@ -10,7 +11,8 @@ export interface UserRepository {
   recordLogin(id: number, at: Date): Promise<void>;
 
   findProfile(id: number): Promise<UserProfile | null>;
-  listSummaries(): Promise<UserSummary[]>;
+  list(filter: UserFilter, page: PageRequest): Promise<Page<UserSummary>>;
+  findSummary(id: number): Promise<UserSummary | null>;
   isEmailTaken(email: string, exceptUserId?: number): Promise<boolean>;
   updateProfile(id: number, changes: ProfileChanges): Promise<UserProfile>;
   updateStatus(id: number, status: UserStatus): Promise<UserProfile>;

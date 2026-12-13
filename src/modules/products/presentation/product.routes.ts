@@ -9,14 +9,28 @@ import { MAX_PRODUCT_IMAGES } from "../domain/product";
 import { ProductController } from "./product.controller";
 import { createProductSchema, listProductsQuerySchema, updateProductSchema } from "./product.schemas";
 
-export function createProductRoutes(controller: ProductController, authenticate: RequestHandler): Router {
+export function createProductRoutes(
+  controller: ProductController,
+  authenticate: RequestHandler,
+  optionalAuthenticate: RequestHandler,
+): Router {
   const router = Router();
   const adminOnly = [authenticate, authorize(Role.ADMIN)];
   const images = imageUpload.array("images", MAX_PRODUCT_IMAGES);
 
-  router.get("/products", validate({ query: listProductsQuerySchema }), asyncHandler(controller.list));
+  router.get(
+    "/products",
+    optionalAuthenticate,
+    validate({ query: listProductsQuerySchema }),
+    asyncHandler(controller.list),
+  );
   router.get("/products/inventory-summary", ...adminOnly, asyncHandler(controller.inventorySummary));
-  router.get("/products/:id", validate({ params: idParamsSchema }), asyncHandler(controller.getById));
+  router.get(
+    "/products/:id",
+    optionalAuthenticate,
+    validate({ params: idParamsSchema }),
+    asyncHandler(controller.getById),
+  );
   router.post(
     "/products",
     ...adminOnly,
