@@ -5,14 +5,19 @@ import { createInvoice } from "../../invoices/infrastructure/invoice-writer";
 import { syncProductStatuses } from "../../products/infrastructure/product-status";
 import { Order, ORDER_STATUSES, orderCode, OrderListItem, OrderStatus } from "../domain/order";
 import { allowedTransitions } from "../domain/order-status";
-import { OrderDraft, OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
+import { CourierAssignment, OrderDraft, OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
 
 const customerSelect = {
   select: { id: true, email: true, profile: { select: { firstName: true, lastName: true } } },
 } satisfies Prisma.OrderInclude["user"];
 
+const courierSelect = {
+  select: { id: true, email: true, phone: true, profile: { select: { firstName: true, lastName: true } } },
+} satisfies Prisma.OrderInclude["courier"];
+
 const orderInclude = {
   user: customerSelect,
+  courier: courierSelect,
   invoice: { select: { id: true } },
   items: {
     orderBy: { id: "asc" },
@@ -29,11 +34,15 @@ const orderInclude = {
 
 type OrderRecord = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 type Named = { email: string; profile: { firstName: string; lastName: string } | null };
+type CourierRecord = (Named & { id: number; phone: string | null }) | null;
 
 const displayName = (user: Named): string => {
   const full = user.profile ? `${user.profile.firstName} ${user.profile.lastName}`.trim() : "";
   return full || user.email;
 };
+
+const toCourier = (courier: CourierRecord) =>
+  courier ? { id: courier.id, name: displayName(courier), phone: courier.phone } : null;
 
 const toOrder = (record: OrderRecord): Order => ({
   id: record.id,
@@ -53,6 +62,7 @@ const toOrder = (record: OrderRecord): Order => ({
   refundPending: record.status === "cancelled" && record.paymentMethod === "paypal" && record.paidAt !== null,
   nextStatuses: allowedTransitions(record.status),
   customer: { id: record.user.id, name: displayName(record.user), email: record.user.email },
+  courier: toCourier(record.courier),
   items: record.items.map((item) => ({
     id: item.id,
     productId: item.productId,
@@ -73,6 +83,7 @@ const toOrder = (record: OrderRecord): Order => ({
 
 const listInclude = {
   user: customerSelect,
+  courier: courierSelect,
   invoice: { select: { id: true } },
   items: { select: { quantity: true, product: { select: { name: true } } } },
 } satisfies Prisma.OrderInclude;
@@ -88,13 +99,16 @@ const toListItem = (record: Prisma.OrderGetPayload<{ include: typeof listInclude
   itemCount: record.items.reduce((sum, item) => sum + item.quantity, 0),
   products: record.items.map((item) => item.product.name),
   customer: { id: record.user.id, name: displayName(record.user), email: record.user.email },
+  courier: toCourier(record.courier),
+  deliveryAddress: record.deliveryAddress,
   invoiceId: record.invoice?.id ?? null,
   createdAt: record.createdAt,
 });
 
 const toWhere = (filter: OrderFilter): Prisma.OrderWhereInput => ({
   userId: filter.userId,
-  status: filter.status,
+  courierId: filter.courierId,
+  status: filter.statuses ? { in: filter.statuses } : filter.status,
   paymentMethod: filter.paymentMethod,
   ...(filter.from || filter.until ? { createdAt: { gte: filter.from, lt: filter.until } } : {}),
 });
@@ -187,6 +201,16 @@ export class PrismaOrderRepository implements OrderRepository {
     const counts = Object.fromEntries(ORDER_STATUSES.map((status) => [status, 0])) as Record<OrderStatus, number>;
     for (const group of groups) counts[group.status] = group._count._all;
     return counts;
+  }
+
+  async assignCourier(assignment: CourierAssignment): Promise<Order> {
+    return this.db.$transaction(async (tx) => {
+      const order = await tx.order.update({ where: { id: assignment.orderId }, data: { courierId: assignment.courierId } });
+      await tx.orderEvent.create({
+        data: { orderId: order.id, status: order.status, note: assignment.note, actorId: assignment.actorId },
+      });
+      return toOrder(await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude }));
+    });
   }
 
   transition(change: StatusChange): Promise<Order> {

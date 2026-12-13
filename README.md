@@ -88,9 +88,16 @@ Confirming an order issues its invoice. Cancelling returns the stock; a cancelle
 `refundPending` and must be refunded by hand in PayPal. A customer can cancel their own order only while it is
 `pending_payment`. Reports count only paid, non-cancelled orders, in córdobas.
 
+### Couriers
+
+A courier is an account with role 3. An admin creates it with `POST /users` (`role: "courier"`) and gives each order
+a courier with `PATCH /orders/{id}/courier` (`{ "courierId": 7 }`, or `null` to remove it). The customer sees who is
+bringing the order in the timeline. The courier works from `GET /me/deliveries` (their paid, undelivered orders, with the
+address and phone) and can only mark an order `out_for_delivery` or `delivered`. Everything else stays with admins.
+
 ### Admins
 
-Customers register themselves. Admins are created by another admin with `POST /users` (`role: "admin"`).
+Customers register themselves. Admins and couriers are created by an admin with `POST /users` (`role: "admin"` or `"courier"`).
 The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` and run `npm run seed`.
 
 ## Endpoints
@@ -101,7 +108,8 @@ The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_P
 | POST | `/auth/forgot-password`, `/auth/reset-password` | public |
 | GET, PATCH | `/me` | signed in |
 | GET | `/me/orders`, `/me/invoices` | signed in |
-| GET, POST | `/users` (filters: `status`, `role`, `search`; POST creates an admin) | admin |
+| GET | `/me/deliveries` | courier |
+| GET, POST | `/users` (filters: `status`, `role`, `search`; POST creates an admin or courier) | admin |
 | GET | `/users/{userId}` (with purchase totals) | admin |
 | PATCH | `/users/{userId}/status` | admin |
 | GET | `/products`, `/products/{id}` | public |
@@ -111,9 +119,10 @@ The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_P
 | POST, PATCH, DELETE | `/cart/items`, `/cart/items/{itemId}` | customer |
 | POST | `/payments/paypal`, `/payments/paypal/{paypalOrderId}/capture` | customer |
 | POST | `/orders` (WhatsApp checkout) | customer |
-| GET | `/orders` (filters: `status`, `paymentMethod`, `userId`, `from`, `to`), `/orders/counts` | admin |
-| GET | `/orders/{id}` | owner or admin |
-| PATCH | `/orders/{id}/status` | admin (customer: cancel own unpaid order) |
+| GET | `/orders` (filters: `status`, `paymentMethod`, `userId`, `courierId`, `from`, `to`), `/orders/counts` | admin |
+| GET | `/orders/{id}` | owner, assigned courier or admin |
+| PATCH | `/orders/{id}/status` | admin (customer: cancel own unpaid order; courier: out for delivery / delivered) |
+| PATCH | `/orders/{id}/courier` | admin |
 | GET | `/invoices/{id}` | owner or admin |
 | GET | `/reports/sales-summary` | admin |
 | POST | `/reports/biweekly` | admin |

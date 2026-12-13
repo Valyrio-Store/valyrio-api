@@ -9,7 +9,8 @@ import { UserRepository } from "../domain/user.repository";
 
 export type UpdateProfileInput = Omit<ProfileChanges, "avatarUrl">;
 
-export interface CreateAdminInput {
+export interface CreateStaffInput {
+  role: "admin" | "courier";
   email: string;
   password: string;
   firstName: string;
@@ -51,14 +52,14 @@ export class UserService {
     return this.users.updateProfile(userId, { ...input, ...(avatarUrl ? { avatarUrl } : {}) });
   }
 
-  /** Creates another admin account, so nobody has to insert one into the database by hand. */
-  async createAdmin(input: CreateAdminInput): Promise<UserProfile> {
+  /** Creates an admin or courier account, so nobody has to insert one into the database by hand. */
+  async createStaff(input: CreateStaffInput): Promise<UserProfile> {
     if (await this.users.findAccountByEmail(input.email)) throw new ConflictError("Email is already registered");
 
     const account = await this.users.create({
       email: input.email,
       passwordHash: await this.hasher.hash(input.password),
-      roleId: Role.ADMIN,
+      roleId: input.role === "admin" ? Role.ADMIN : Role.COURIER,
       firstName: input.firstName,
       lastName: input.lastName,
       address: "",

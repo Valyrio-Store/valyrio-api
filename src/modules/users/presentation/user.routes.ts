@@ -6,7 +6,7 @@ import { imageUpload } from "../../../shared/http/middlewares/upload";
 import { validate } from "../../../shared/http/middlewares/validate";
 import { userIdParamsSchema } from "../../../shared/http/schemas";
 import { UserController } from "./user.controller";
-import { createAdminSchema, listUsersQuerySchema, updateProfileSchema, updateStatusSchema } from "./user.schemas";
+import { createStaffSchema, listUsersQuerySchema, updateProfileSchema, updateStatusSchema } from "./user.schemas";
 
 export function createUserRoutes(controller: UserController, authenticate: RequestHandler): Router {
   const router = Router();
@@ -24,7 +24,7 @@ export function createUserRoutes(controller: UserController, authenticate: Reque
 
   // Administration
   router.get("/users", ...adminOnly, validate({ query: listUsersQuerySchema }), asyncHandler(controller.list));
-  router.post("/users", ...adminOnly, validate({ body: createAdminSchema }), asyncHandler(controller.createAdmin));
+  router.post("/users", ...adminOnly, validate({ body: createStaffSchema }), asyncHandler(controller.createStaff));
   router.get("/users/:userId", ...adminOnly, validate({ params: userIdParamsSchema }), asyncHandler(controller.getById));
   router.patch(
     "/users/:userId/status",

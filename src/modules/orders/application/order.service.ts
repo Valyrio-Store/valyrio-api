@@ -1,10 +1,10 @@
 import { Page, PageRequest } from "../../../shared/application/pagination";
 import { AuthUser, isAdmin } from "../../../shared/domain/auth-user";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../../shared/domain/errors";
+import { BusinessRuleError, ConflictError, ForbiddenError, NotFoundError } from "../../../shared/domain/errors";
 import { addDays, parseLocalDate } from "../../../shared/domain/store-time";
 import { Delivery, Order, OrderListItem, OrderStatus, PaymentMethod } from "../domain/order";
 import { canTransition } from "../domain/order-status";
-import { OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
+import { CourierDirectory, OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "../domain/whatsapp-message";
 import { CheckoutPlanner } from "./checkout-planner";
 
@@ -16,6 +16,7 @@ export interface OrderServiceConfig {
 
 export interface ListOrdersQuery {
   userId?: number;
+  courierId?: number;
   status?: OrderStatus;
   paymentMethod?: PaymentMethod;
   /** `YYYY-MM-DD`, in the store's time zone. */
@@ -30,11 +31,16 @@ export interface PlacedWhatsAppOrder {
   whatsappUrl: string;
 }
 
+/** What a courier still has to do: paid orders not yet delivered. */
+const ACTIVE_DELIVERY_STATUSES: OrderStatus[] = ["confirmed", "preparing", "out_for_delivery"];
+const COURIER_STATUSES: OrderStatus[] = ["out_for_delivery", "delivered"];
+
 export class OrderService {
   constructor(
     private readonly orders: OrderRepository,
     private readonly planner: CheckoutPlanner,
     private readonly config: OrderServiceConfig,
+    private readonly couriers: CourierDirectory,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -87,6 +93,33 @@ export class OrderService {
     return this.orders.list({ ...this.toFilter(query), userId }, page);
   }
 
+  /** A courier's work list: the orders assigned to them, by default the ones still to deliver. */
+  listDeliveries(courierId: number, query: ListOrdersQuery, page: PageRequest): Promise<Page<OrderListItem>> {
+    const filter = { ...this.toFilter(query), courierId };
+    return this.orders.list(query.status ? filter : { ...filter, statuses: ACTIVE_DELIVERY_STATUSES }, page);
+  }
+
+  /**
+   * Admin picks who delivers an order (or clears it with `null`). The change is
+   * written in the timeline so the customer can see who is bringing the order.
+   */
+  async assignCourier(admin: AuthUser, orderId: number, courierId: number | null): Promise<Order> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new NotFoundError("Order");
+    if (order.status === "delivered" || order.status === "cancelled") {
+      throw new ConflictError(`An order that is ${order.status} cannot get a courier`);
+    }
+    if (courierId !== null && !(await this.couriers.isActiveCourier(courierId))) {
+      throw new BusinessRuleError("The user is not an active courier");
+    }
+    return this.orders.assignCourier({
+      orderId,
+      courierId,
+      actorId: admin.id,
+      note: courierId === null ? "Courier removed" : "Courier assigned",
+    });
+  }
+
   countByStatus(): Promise<Record<OrderStatus, number>> {
     return this.orders.countByStatus();
   }
@@ -94,7 +127,8 @@ export class OrderService {
   async get(requester: AuthUser, id: number): Promise<Order> {
     const order = await this.orders.findById(id);
     // Someone else's order is reported as missing so ids cannot be probed.
-    if (!order || (order.customer.id !== requester.id && !isAdmin(requester))) throw new NotFoundError("Order");
+    const allowed = isAdmin(requester) || order?.customer.id === requester.id || order?.courier?.id === requester.id;
+    if (!order || !allowed) throw new NotFoundError("Order");
     return order;
   }
 
@@ -105,8 +139,17 @@ export class OrderService {
   async changeStatus(requester: AuthUser, id: number, to: OrderStatus, note?: string): Promise<Order> {
     const order = await this.get(requester, id);
 
-    if (!isAdmin(requester) && !(to === "cancelled" && order.status === "pending_payment")) {
-      throw new ForbiddenError("You can only cancel an order that is waiting for payment");
+    if (!isAdmin(requester)) {
+      const isCourier = order.courier?.id === requester.id;
+      const customerCancels = !isCourier && to === "cancelled" && order.status === "pending_payment";
+      const courierDelivers = isCourier && COURIER_STATUSES.includes(to);
+      if (!customerCancels && !courierDelivers) {
+        throw new ForbiddenError(
+          isCourier
+            ? "A courier can only mark an order as out for delivery or delivered"
+            : "You can only cancel an order that is waiting for payment",
+        );
+      }
     }
     if (!canTransition(order.status, to)) {
       throw new ConflictError(`An order that is ${order.status} cannot move to ${to}`);

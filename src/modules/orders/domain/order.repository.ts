@@ -4,6 +4,9 @@ import { Delivery, Order, OrderListItem, OrderStatus, PaymentMethod } from "./or
 
 export interface OrderFilter {
   userId?: number;
+  courierId?: number;
+  /** Several statuses at once, e.g. everything a courier still has to do. */
+  statuses?: OrderStatus[];
   status?: OrderStatus;
   paymentMethod?: PaymentMethod;
   /** Inclusive start. */
@@ -56,6 +59,18 @@ export interface StatusChange {
   invoice?: InvoiceDraft;
 }
 
+export interface CourierAssignment {
+  orderId: number;
+  courierId: number | null;
+  actorId: number;
+  note: string;
+}
+
+/** Answers whether an account can be given deliveries. Keeps the orders module out of the users tables. */
+export interface CourierDirectory {
+  isActiveCourier(userId: number): Promise<boolean>;
+}
+
 export interface OrderRepository {
   /** Atomically stores the order, takes the stock, issues the invoice if paid and empties the cart. */
   place(draft: OrderDraft): Promise<Order>;
@@ -65,4 +80,6 @@ export interface OrderRepository {
   countByStatus(): Promise<Record<OrderStatus, number>>;
   /** Fails with a conflict when the order is no longer in `change.from`. */
   transition(change: StatusChange): Promise<Order>;
+  /** Sets or clears the courier and records it in the timeline without changing the status. */
+  assignCourier(assignment: CourierAssignment): Promise<Order>;
 }

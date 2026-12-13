@@ -23,6 +23,14 @@ export class OrderController {
     sendPage(res, await this.orders.listMine(currentUser(req).id, filtersOf(req.query), pageOf(req.query)));
   };
 
+  listDeliveries = async (req: Request, res: Response) => {
+    sendPage(res, await this.orders.listDeliveries(currentUser(req).id, filtersOf(req.query), pageOf(req.query)));
+  };
+
+  assignCourier = async (req: Request, res: Response) => {
+    res.json({ data: await this.orders.assignCourier(currentUser(req), Number(req.params.id), req.body.courierId) });
+  };
+
   counts = async (_req: Request, res: Response) => {
     res.json({ data: await this.orders.countByStatus() });
   };

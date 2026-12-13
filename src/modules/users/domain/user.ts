@@ -33,7 +33,7 @@ export interface UserSummary extends UserProfile {
 
 export interface UserFilter {
   status?: UserStatus;
-  role?: "admin" | "customer";
+  role?: "admin" | "customer" | "courier";
   /** Matches email, first name or last name. */
   search?: string;
 }
