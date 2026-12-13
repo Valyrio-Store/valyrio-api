@@ -112,6 +112,7 @@ each email so it shows even when the client blocks images), a progress bar for o
 WhatsApp and address in the footer. Those details come from `STORE_NAME`, `STORE_TAGLINE`, `STORE_INSTAGRAM`, `STORE_ADDRESS`,
 `STORE_CITY`, `STORE_FREE_SHIPPING_FROM` and `STORE_WHATSAPP_NUMBER`. `STORE_LOGO_URL` replaces the bundled logo. Links go to `FRONTEND_URL`.
 The password recovery email uses the same design.
+Admins can change the words of every email, the store name, tagline, footer and logo, switch emails off and send themselves a test, without touching code (see below).
 Sending uses the Gmail account in `MAIL_USER`/`MAIL_PASS`. A failed email is logged and never fails the request that caused it.
 
 The abandoned-cart reminder is not triggered by a request, so it needs a daily scheduler that runs:
@@ -121,6 +122,23 @@ npm run jobs:abandoned-carts
 ```
 
 Each cart gets at most one reminder; a change to the cart re-arms it. Any scheduler works (a cron job on the hosting platform, or GitHub Actions on a schedule).
+
+### Editing the emails (admin)
+
+The structure of each email (logo band, tracker, product list, delivery cards) is fixed; the admin edits the words around it.
+For each email: subject, small heading (`eyebrow`), title, intro, message, closing line and button label. Texts can use
+`{{variables}}` (each email lists its own: `{{firstName}}`, `{{storeName}}`, `{{orderCode}}`, `{{productName}}`, `{{courierName}}`),
+`**bold**`, and blank lines for new paragraphs. Using a variable an email does not offer is rejected on save. Anything left
+unedited keeps the text that ships with the API, so shipped improvements reach emails the admin never touched.
+
+- `GET /email-templates`: every email, with its current text, the shipped text, what was customized and its variables.
+- `PUT /email-templates/{key}`: `{ "copy": { "title": "..." }, "enabled": true }`. A field set to `null` goes back to the shipped text.
+- `DELETE /email-templates/{key}`: restore the whole email and switch it on.
+- `POST /email-templates/{key}/preview`: renders it with sample data (accepts an unsaved `copy` draft) for a live preview.
+- `POST /email-templates/{key}/test`: sends the sample to the signed-in admin's own address.
+- `GET`/`PUT /email-settings` and `POST /email-settings/logo`: store name, tagline, footer note and logo for all emails. The logo is stored in `SUPABASE_BRANDING_BUCKET` (default `products`).
+
+The password recovery email can be edited but not switched off.
 
 ## Admins
 

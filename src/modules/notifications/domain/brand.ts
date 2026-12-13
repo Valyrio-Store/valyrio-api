@@ -38,4 +38,6 @@ export interface Brand {
   city: string;
   /** Córdobas. Shown as a perk in marketing emails. */
   freeShippingFrom: number;
+  /** Small print at the bottom of every email. Defaults to "you receive this because you have an account". */
+  footerNote?: string;
 }
