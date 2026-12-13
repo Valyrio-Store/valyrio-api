@@ -49,20 +49,28 @@ const text = (value: string, vars: Record<string, string>): string => esc(fillVa
 const withBold = (escaped: string): string => escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
 
 /** Free text from the admin as paragraphs: a blank line starts a new one, a single line break stays a break. */
-const messageBlock = (value: string, vars: Record<string, string>, extra = ""): string =>
-  fillVariables(value, vars)
+const messageBlock = (value: string, vars: Record<string, string>, extra = "", field?: EditableField): string => {
+  const html = fillVariables(value, vars)
     .split(/\n{2,}/)
     .map((part) => part.trim())
     .filter(Boolean)
     .map((part) => paragraph(withBold(esc(part)).replace(/\n/g, "<br>"), extra))
     .join("");
+  return html && field ? `<div data-edit="${field}">${html}</div>` : html;
+};
+
+/**
+ * Marks the parts of an email the admin panel lets you click and edit in place.
+ * Mail clients ignore data attributes, so they are always present.
+ */
+type EditableField = "eyebrow" | "title" | "intro" | "message" | "closing" | "ctaLabel" | "logo" | "tagline" | "footerNote";
 
 const copyOf = (key: EmailKey, override?: EmailCopy): EmailCopy => override ?? definitionOf(key).defaults;
 
 /** Gold pill button. Dark text on gold keeps the contrast high. */
 const button = (label: string, href: string): string =>
   `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:30px auto 0"><tr><td align="center" bgcolor="${P.gold}" style="border-radius:999px;background:${P.gold};background-image:linear-gradient(135deg,${P.goldSoft},${P.gold});border:1px solid #b98a35">
-    <a href="${esc(href)}" style="display:inline-block;padding:15px 36px;font-family:${SANS};font-size:15px;font-weight:700;letter-spacing:.02em;color:${P.ink};text-decoration:none">${esc(label)}</a>
+    <a data-edit="ctaLabel" href="${esc(href)}" style="display:inline-block;padding:15px 36px;font-family:${SANS};font-size:15px;font-weight:700;letter-spacing:.02em;color:${P.ink};text-decoration:none">${esc(label)}</a>
   </td></tr></table>`;
 
 const productThumb = (item: EmailItem): string =>
@@ -169,14 +177,14 @@ function frame(brand: Brand, f: Frame): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${P.paper}" style="background:${P.paper}"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px -24px rgba(11,10,9,.55)">
   <tr><td align="center" bgcolor="${P.ink}" style="background:${P.ink};padding:34px 24px 28px">
-    <img src="${esc(brand.logoSrc)}" alt="${esc(brand.storeName)}" width="260" style="display:block;width:260px;max-width:80%;height:auto;margin:0 auto" />
+    <img data-edit="logo" src="${esc(brand.logoSrc)}" alt="${esc(brand.storeName)}" width="260" style="display:block;width:260px;max-width:80%;height:auto;margin:0 auto" />
   </td></tr>
   <tr><td height="3" bgcolor="${P.gold}" style="height:3px;line-height:3px;font-size:0;background:${P.gold};background-image:linear-gradient(90deg,${P.goldDeep},${P.goldLight},${P.goldDeep})">&nbsp;</td></tr>
   <tr><td align="center" bgcolor="${P.ink}" style="background:${P.ink};background-image:linear-gradient(180deg,${P.ink},${P.ink2});padding:40px 40px 46px">
-    <div style="font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:.38em;text-transform:uppercase;color:${P.gold}">${esc(f.eyebrow)}</div>
+    <div data-edit="eyebrow" style="font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:.38em;text-transform:uppercase;color:${P.gold}">${esc(f.eyebrow)}</div>
     <div style="width:44px;height:2px;line-height:2px;font-size:0;background:${P.gold};margin:16px auto 18px">&nbsp;</div>
-    <h1 style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.2;font-weight:700;color:${P.goldLight}">${esc(f.title)}</h1>
-    ${f.intro ? `<p style="margin:14px auto 0;max-width:420px;font-family:${SANS};font-size:15px;line-height:1.6;color:#e6dfd0">${f.intro}</p>` : ""}
+    <h1 data-edit="title" style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.2;font-weight:700;color:${P.goldLight}">${esc(f.title)}</h1>
+    ${f.intro ? `<p data-edit="intro" style="margin:14px auto 0;max-width:420px;font-family:${SANS};font-size:15px;line-height:1.6;color:#e6dfd0">${f.intro}</p>` : ""}
   </td></tr>
   <tr><td bgcolor="${P.card}" style="background:${P.card};padding:36px 40px 40px">
     ${f.body}
@@ -184,14 +192,14 @@ function frame(brand: Brand, f: Frame): string {
   </td></tr>
   ${f.withPerks ? perks(brand) : ""}
   <tr><td align="center" bgcolor="${P.ink}" style="background:${P.ink};padding:30px 28px 32px">
-    <div style="font-family:${SERIF};font-size:15px;font-style:italic;color:${P.goldLight}">${esc(brand.tagline)}</div>
+    <div data-edit="tagline" style="font-family:${SERIF};font-size:15px;font-style:italic;color:${P.goldLight}">${esc(brand.tagline)}</div>
     <div style="margin-top:16px;font-family:${SANS};font-size:13px;line-height:1.9;color:${P.mutedOnInk}">
       ${footerLink(`https://instagram.com/${brand.instagramHandle}`, `@${esc(brand.instagramHandle)}`)}
       &nbsp;·&nbsp; ${footerLink(whatsappUrl(brand), esc(formatPhone(brand.whatsappNumber)))}
       &nbsp;·&nbsp; ${footerLink(url(brand), "Ir a la tienda")}<br>
       ${esc(brand.address)}, ${esc(brand.city)}
     </div>
-    <div style="margin-top:14px;font-family:${SANS};font-size:11px;color:#7d776b">${esc(brand.footerNote ?? `Recibes este correo porque tienes una cuenta en ${brand.storeName}.`)}</div>
+    <div data-edit="footerNote" style="margin-top:14px;font-family:${SANS};font-size:11px;color:#7d776b">${esc(brand.footerNote ?? `Recibes este correo porque tienes una cuenta en ${brand.storeName}.`)}</div>
   </td></tr>
 </table>
 </td></tr></table>
@@ -225,7 +233,7 @@ const render = (subject: string, html: string): RenderedEmail => ({ subject, htm
 export function welcomeEmail(brand: Brand, recipient: Recipient, override?: EmailCopy): RenderedEmail {
   const copy = copyOf("welcome", override);
   const vars = { storeName: brand.storeName, firstName: recipient.firstName };
-  const body = [paragraph(greeting(recipient)), messageBlock(copy.message, vars)].join("");
+  const body = [paragraph(greeting(recipient)), messageBlock(copy.message, vars, "", "message")].join("");
   return render(
     fillVariables(copy.subject, vars),
     frame(brand, {
@@ -246,9 +254,9 @@ export function cartItemEmail(brand: Brand, recipient: Recipient, item: EmailIte
   const vars = { storeName: brand.storeName, firstName: recipient.firstName, productName: item.name };
   const body = [
     paragraph(greeting(recipient)),
-    messageBlock(copy.message, vars),
+    messageBlock(copy.message, vars, "", "message"),
     itemsList([item]),
-    messageBlock(copy.closing, vars, "margin:16px 0 0"),
+    messageBlock(copy.closing, vars, "margin:16px 0 0", "closing"),
   ].join("");
   return render(
     fillVariables(copy.subject, vars),
@@ -293,7 +301,7 @@ export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent, over
   const vars = { storeName: brand.storeName, firstName: content.recipient.firstName, orderCode: content.code };
   const body = [
     paragraph(greeting(content.recipient)),
-    messageBlock(copy.message, vars),
+    messageBlock(copy.message, vars, "", "message"),
     paragraph(
       `Pedido <strong style="font-family:${SERIF};font-size:17px;color:${P.ink}">${esc(content.code)}</strong>`,
       "margin-bottom:4px",
@@ -301,7 +309,7 @@ export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent, over
     itemsList(content.items, content.total),
     deliveryHtml(content.delivery) ? infoCard("Entrega", deliveryHtml(content.delivery)) : "",
     infoCard("Pago", paid ? "PayPal · pagado" : "WhatsApp · pendiente de confirmar"),
-    messageBlock(copy.closing, vars, "margin:20px 0 0"),
+    messageBlock(copy.closing, vars, "margin:20px 0 0", "closing"),
   ].join("");
   const cta =
     !paid && content.whatsappUrl
@@ -349,7 +357,7 @@ export function orderStatusEmail(brand: Brand, content: OrderStatusContent, over
   };
   const parts: string[] = [
     paragraph(greeting(content.recipient)),
-    messageBlock(copy.message, vars),
+    messageBlock(copy.message, vars, "", "message"),
     paragraph(`Pedido <strong style="font-family:${SERIF};font-size:17px;color:${P.ink}">${esc(content.code)}</strong>`, "margin-bottom:0"),
   ];
 
@@ -373,7 +381,7 @@ export function orderStatusEmail(brand: Brand, content: OrderStatusContent, over
     }
     if (deliveryHtml(content.delivery)) parts.push(infoCard("Dirección de entrega", deliveryHtml(content.delivery)));
   }
-  parts.push(messageBlock(copy.closing, vars, "margin:20px 0 0"));
+  parts.push(messageBlock(copy.closing, vars, "margin:20px 0 0", "closing"));
 
   return render(
     fillVariables(copy.subject, vars),
@@ -400,9 +408,9 @@ export function abandonedCartEmail(brand: Brand, content: AbandonedCartContent, 
   const vars = { storeName: brand.storeName, firstName: content.recipient.firstName || "aquí" };
   const body = [
     paragraph(greeting(content.recipient)),
-    messageBlock(copy.message, vars),
+    messageBlock(copy.message, vars, "", "message"),
     itemsList(content.items, content.total),
-    messageBlock(copy.closing, vars, "margin:18px 0 0"),
+    messageBlock(copy.closing, vars, "margin:18px 0 0", "closing"),
   ].join("");
   return render(
     fillVariables(copy.subject, vars),
@@ -424,8 +432,8 @@ export function passwordResetEmail(brand: Brand, resetUrl: string, override?: Em
   const vars = { storeName: brand.storeName };
   const body = [
     paragraph("Hola,"),
-    messageBlock(copy.message, vars),
-    messageBlock(copy.closing, vars, `color:${P.muted};margin-bottom:0`),
+    messageBlock(copy.message, vars, "", "message"),
+    messageBlock(copy.closing, vars, `color:${P.muted};margin-bottom:0`, "closing"),
   ].join("");
   const fallback = `<p style="margin:26px 0 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${P.muted}">Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:${P.goldInk}">${esc(resetUrl)}</span></p>`;
   return render(
