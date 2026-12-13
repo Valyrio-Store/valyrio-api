@@ -36,6 +36,10 @@ const envSchema = z.object({
   STORE_WHATSAPP_NUMBER: z.string().regex(/^\d{8,15}$/, "digits only, with country code"),
   // Day boundaries for reports and date filters.
   STORE_TIMEZONE: z.string().default("America/Managua"),
+  // Look of the emails.
+  STORE_TAGLINE: z.string().default("Descubre más"),
+  STORE_BRAND_COLOR: z.string().regex(/^#[0-9a-fA-F]{6}$/, "use a 6-digit hex color, e.g. #111111").default("#111111"),
+  STORE_LOGO_URL: z.string().url().optional().or(z.literal("")).transform((value) => value || null),
 });
 
 export type Env = z.infer<typeof envSchema>;

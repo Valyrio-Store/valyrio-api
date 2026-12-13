@@ -9,6 +9,8 @@ export interface CartRepository {
   addItem(cartId: number, productId: number, sizeId: number | null, quantity: number): Promise<void>;
   updateItem(itemId: number, changes: { quantity: number; sizeId: number | null }): Promise<void>;
   removeItem(itemId: number): Promise<void>;
+  /** Records a change: moves the last-activity time and clears any reminder that was sent. */
+  markActive(cartId: number, at: Date): Promise<void>;
   /** Recomputes the stored cart total from its items. */
   refreshTotal(cartId: number): Promise<void>;
 }

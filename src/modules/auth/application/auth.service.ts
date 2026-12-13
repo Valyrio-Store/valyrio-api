@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { AuthUser } from "../../../shared/domain/auth-user";
 import { ConflictError, UnauthorizedError, ValidationError } from "../../../shared/domain/errors";
 import { Role } from "../../../shared/domain/roles";
+import { CustomerNotifier, noNotifications } from "../../notifications/domain/customer-notifier";
 import { UserAccount } from "../../users/domain/user";
 import { UserRepository } from "../../users/domain/user.repository";
 import {
@@ -40,6 +41,7 @@ export class AuthService {
     private readonly mailer: PasswordResetMailer,
     private readonly carts: CartProvisioner,
     private readonly now: () => Date = () => new Date(),
+    private readonly notifier: CustomerNotifier = noNotifications,
   ) {}
 
   async register(input: RegisterInput): Promise<Session> {
@@ -54,6 +56,7 @@ export class AuthService {
       lastName: input.lastName,
       address: input.address,
     });
+    void this.notifier.welcome(user.id);
     return this.startSession(user);
   }
 
@@ -87,6 +90,7 @@ export class AuthService {
         address: "",
         avatarUrl: identity.pictureUrl ?? null,
       });
+      void this.notifier.welcome(user.id);
     }
     return this.startSession(user);
   }

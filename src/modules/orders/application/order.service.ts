@@ -7,6 +7,7 @@ import { canTransition } from "../domain/order-status";
 import { CourierDirectory, OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "../domain/whatsapp-message";
 import { CheckoutPlanner } from "./checkout-planner";
+import { CustomerNotifier, noNotifications } from "../../notifications/domain/customer-notifier";
 
 export interface OrderServiceConfig {
   storeName: string;
@@ -41,6 +42,7 @@ export class OrderService {
     private readonly planner: CheckoutPlanner,
     private readonly config: OrderServiceConfig,
     private readonly couriers: CourierDirectory,
+    private readonly notifier: CustomerNotifier = noNotifications,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -81,7 +83,9 @@ export class OrderService {
       currency: order.currency,
       delivery,
     });
-    return { order, whatsappUrl: buildWhatsAppUrl(this.config.whatsappNumber, message) };
+    const whatsappUrl = buildWhatsAppUrl(this.config.whatsappNumber, message);
+    void this.notifier.orderPlaced(order, whatsappUrl);
+    return { order, whatsappUrl };
   }
 
   /** Admin view: every order, newest first, filtered by user, status, payment method and dates. */
@@ -178,7 +182,9 @@ export class OrderService {
         change.note = "Paid with PayPal: refund the customer from the PayPal dashboard";
       }
     }
-    return this.orders.transition(change);
+    const updated = await this.orders.transition(change);
+    void this.notifier.orderStatusChanged(updated);
+    return updated;
   }
 
   private toFilter(query: ListOrdersQuery): OrderFilter {

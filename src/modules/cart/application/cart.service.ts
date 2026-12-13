@@ -2,6 +2,7 @@ import { BusinessRuleError, NotFoundError, ValidationError } from "../../../shar
 import { isPurchasable, Product, ProductSize } from "../../products/domain/product";
 import { ProductRepository } from "../../products/domain/product.repository";
 import { Cart, CartItemRef } from "../domain/cart";
+import { CustomerNotifier, noNotifications } from "../../notifications/domain/customer-notifier";
 import { CartRepository } from "../domain/cart.repository";
 
 export interface AddCartItemInput {
@@ -19,6 +20,8 @@ export class CartService {
   constructor(
     private readonly carts: CartRepository,
     private readonly products: ProductRepository,
+    private readonly notifier: CustomerNotifier = noNotifications,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   ensureCart(userId: number): Promise<number> {
@@ -44,7 +47,19 @@ export class CartService {
     } else {
       await this.carts.addItem(cartId, product.id, size?.id ?? null, input.quantity);
     }
-    return this.refresh(userId, cartId);
+    const cart = await this.refresh(userId, cartId);
+
+    const line = cart.items.find((item) => item.productId === product.id && (item.size?.id ?? null) === (size?.id ?? null));
+    if (line) {
+      void this.notifier.cartItemAdded(userId, {
+        name: line.name,
+        size: line.size?.name ?? null,
+        quantity: line.quantity,
+        amount: line.lineTotal,
+        imageUrl: line.imageUrl,
+      });
+    }
+    return cart;
   }
 
   async updateItem(userId: number, itemId: number, input: UpdateCartItemInput): Promise<Cart> {
@@ -75,6 +90,7 @@ export class CartService {
   }
 
   private async refresh(userId: number, cartId: number): Promise<Cart> {
+    await this.carts.markActive(cartId, this.now());
     await this.carts.refreshTotal(cartId);
     return (await this.carts.findByUser(userId)) as Cart;
   }

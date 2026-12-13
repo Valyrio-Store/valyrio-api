@@ -25,6 +25,10 @@ import { createInvoiceRoutes } from "./modules/invoices/presentation/invoice.rou
 
 import { CheckoutPlanner } from "./modules/orders/application/checkout-planner";
 import { OrderService } from "./modules/orders/application/order.service";
+import { EmailCustomerNotifier, AbandonedCartReminders } from "./modules/notifications/application/customer-notifier.service";
+import { NodemailerEmailSender } from "./modules/notifications/infrastructure/nodemailer-email-sender";
+import { PrismaAbandonedCartSource } from "./modules/notifications/infrastructure/prisma-abandoned-cart.source";
+import { Brand } from "./modules/notifications/domain/brand";
 import { PrismaCourierDirectory } from "./modules/orders/infrastructure/prisma-courier-directory";
 import { PrismaOrderRepository } from "./modules/orders/infrastructure/prisma-order.repository";
 import { OrderController } from "./modules/orders/presentation/order.controller";
@@ -51,15 +55,43 @@ import { PrismaUserRepository } from "./modules/users/infrastructure/prisma-user
 import { UserController } from "./modules/users/presentation/user.controller";
 import { createUserRoutes } from "./modules/users/presentation/user.routes";
 
+const brand = (): Brand => ({
+  storeName: env.STORE_NAME,
+  tagline: env.STORE_TAGLINE,
+  color: env.STORE_BRAND_COLOR,
+  logoUrl: env.STORE_LOGO_URL,
+  frontendUrl: env.FRONTEND_URL,
+});
+
+const emailSender = () =>
+  new NodemailerEmailSender({ user: env.MAIL_USER, pass: env.MAIL_PASS, fromName: env.MAIL_FROM_NAME });
+
+/** Sends the customer emails. Recipients are read from the users table; inactive accounts get nothing. */
+function buildCustomerNotifier(userRepository: PrismaUserRepository) {
+  return new EmailCustomerNotifier(emailSender(), brand(), {
+    findRecipient: async (userId) => {
+      const user = await userRepository.findProfile(userId);
+      if (!user || user.status !== "active") return null;
+      return { email: user.email, firstName: user.firstName ?? "" };
+    },
+  });
+}
+
+/** Used by the daily job that reminds customers about idle carts. */
+export function buildAbandonedCartReminders(): AbandonedCartReminders {
+  return new AbandonedCartReminders(new PrismaAbandonedCartSource(prisma), emailSender(), brand());
+}
+
 /** Wires every module: the only place that knows which implementation backs each port. */
 export function buildRouters(): Router[] {
   const storage = new SupabaseFileStorage(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
   const hasher = new BcryptPasswordHasher();
   const userRepository = new PrismaUserRepository(prisma);
+  const notifier = buildCustomerNotifier(userRepository);
   const productRepository = new PrismaProductRepository(prisma);
   const cartRepository = new PrismaCartRepository(prisma);
-  const cartService = new CartService(cartRepository, productRepository);
+  const cartService = new CartService(cartRepository, productRepository, notifier);
   const orderRepository = new PrismaOrderRepository(prisma);
   const planner = new CheckoutPlanner(cartRepository, productRepository);
 
@@ -75,6 +107,8 @@ export function buildRouters(): Router[] {
       frontendUrl: env.FRONTEND_URL,
     }),
     cartService,
+    undefined,
+    notifier,
   );
   const authenticate = createAuthenticate((token) => authService.authenticate(token));
   const optionalAuthenticate = createOptionalAuthenticate((token) => authService.authenticate(token));
@@ -91,7 +125,7 @@ export function buildRouters(): Router[] {
     storeName: env.STORE_NAME,
     whatsappNumber: env.STORE_WHATSAPP_NUMBER,
     timeZone: env.STORE_TIMEZONE,
-  }, new PrismaCourierDirectory(prisma));
+  }, new PrismaCourierDirectory(prisma), notifier);
 
   const paypalCheckout = new PayPalCheckoutService(
     planner,
@@ -103,6 +137,7 @@ export function buildRouters(): Router[] {
     new PrismaPaymentRepository(prisma),
     orderRepository,
     env.EXCHANGE_RATE_NIO_PER_USD,
+    notifier,
   );
 
   return [

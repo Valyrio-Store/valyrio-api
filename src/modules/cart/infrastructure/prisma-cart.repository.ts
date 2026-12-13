@@ -85,6 +85,10 @@ export class PrismaCartRepository implements CartRepository {
     await this.db.cartItem.delete({ where: { id: itemId } });
   }
 
+  async markActive(cartId: number, at: Date): Promise<void> {
+    await this.db.cart.update({ where: { id: cartId }, data: { lastActivityAt: at, reminderSentAt: null } });
+  }
+
   async refreshTotal(cartId: number): Promise<void> {
     const items = await this.db.cartItem.findMany({
       where: { cartId },
