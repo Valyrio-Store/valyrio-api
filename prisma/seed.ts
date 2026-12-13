@@ -3,10 +3,11 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-// Role ids are fixed: the API and the web app rely on 1 = admin, 2 = customer.
+// Role ids are fixed: the API and the web app rely on 1 = admin, 2 = customer, 3 = courier.
 const roles = [
   { id: 1, description: "Administrador" },
   { id: 2, description: "Cliente" },
+  { id: 3, description: "Motorizado" },
 ];
 
 async function seedRoles(): Promise<void> {

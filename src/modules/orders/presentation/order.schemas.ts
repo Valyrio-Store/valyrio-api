@@ -25,7 +25,7 @@ const filters = {
 };
 
 export const listOrdersQuerySchema = z
-  .object({ ...paginationQuery, ...filters, userId: idParam.optional() })
+  .object({ ...paginationQuery, ...filters, userId: idParam.optional(), courierId: idParam.optional() })
   .refine((query) => !query.from || !query.to || query.from <= query.to, {
     message: "`from` must not be after `to`",
     path: ["from"],
@@ -39,3 +39,7 @@ export const changeStatusSchema = z.object({
   status: orderStatus,
   note: z.string().trim().max(300).optional(),
 });
+
+export const assignCourierSchema = z.object({ courierId: idParam.nullable() });
+
+export const listDeliveriesQuerySchema = z.object({ ...paginationQuery, ...filters });

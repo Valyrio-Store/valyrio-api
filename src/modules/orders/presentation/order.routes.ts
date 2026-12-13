@@ -5,7 +5,9 @@ import { authorize } from "../../../shared/http/middlewares/authenticate";
 import { validate } from "../../../shared/http/middlewares/validate";
 import { OrderController } from "./order.controller";
 import {
+  assignCourierSchema,
   changeStatusSchema,
+  listDeliveriesQuerySchema,
   listMyOrdersQuerySchema,
   listOrdersQuerySchema,
   orderIdParamsSchema,
@@ -27,6 +29,20 @@ export function createOrderRoutes(controller: OrderController, authenticate: Req
     asyncHandler(controller.changeStatus),
   );
 
+  router.patch(
+    "/orders/:id/courier",
+    ...adminOnly,
+    validate({ params: orderIdParamsSchema, body: assignCourierSchema }),
+    asyncHandler(controller.assignCourier),
+  );
+
+  router.get(
+    "/me/deliveries",
+    authenticate,
+    authorize(Role.COURIER),
+    validate({ query: listDeliveriesQuerySchema }),
+    asyncHandler(controller.listDeliveries),
+  );
   router.get("/me/orders", authenticate, validate({ query: listMyOrdersQuerySchema }), asyncHandler(controller.listMine));
 
   return router;

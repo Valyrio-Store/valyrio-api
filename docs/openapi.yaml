@@ -135,6 +135,22 @@ paths:
       responses:
         '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderListItem' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/deliveries:
+    get:
+      tags: [Orders]
+      summary: My deliveries (courier)
+      description: Orders assigned to the signed-in courier. Without `status`, only the ones still to deliver (`confirmed`, `preparing`, `out_for_delivery`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/OrderStatusFilter' }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+      responses:
+        '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderListItem' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me/invoices:
     get:
       tags: [Invoices]
@@ -152,7 +168,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Limit' }
         - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
-        - { name: role, in: query, schema: { type: string, enum: [admin, customer] } }
+        - { name: role, in: query, schema: { type: string, enum: [admin, customer, courier] } }
         - { name: search, in: query, description: Matches email, first name or last name, schema: { type: string } }
       responses:
         '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/UserSummary' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
@@ -160,8 +176,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Users]
-      summary: Create an admin (admin)
-      description: Admins are only created here (or by the seed script for the first one). Customers register themselves.
+      summary: Create an admin or a courier (admin)
+      description: Staff accounts are only created here (the first admin comes from the seed script). Customers register themselves.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -171,7 +187,7 @@ paths:
               type: object
               required: [role, email, password, firstName, lastName]
               properties:
-                role: { type: string, enum: [admin] }
+                role: { type: string, enum: [admin, courier] }
                 email: { type: string, format: email }
                 password: { type: string, minLength: 8 }
                 firstName: { type: string }
@@ -444,6 +460,7 @@ paths:
         - { $ref: '#/components/parameters/From' }
         - { $ref: '#/components/parameters/To' }
         - { name: userId, in: query, schema: { type: integer } }
+        - { name: courierId, in: query, schema: { type: integer } }
       responses:
         '200': { description: One page, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderListItem' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -472,13 +489,38 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
       tags: [Orders]
-      summary: Get an order with its tracking timeline (owner or admin)
+      summary: Get an order with its tracking timeline (owner, assigned courier or admin)
       description: Someone else's order answers 404.
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /orders/{id}/courier:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Orders]
+      summary: Assign the courier who delivers an order (admin)
+      description: |
+        Send `courierId: null` to remove the courier. The change appears in the order timeline.
+        Delivered and cancelled orders cannot change courier.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courierId]
+              properties: { courierId: { type: integer, nullable: true } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Order' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /orders/{id}/status:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     patch:
@@ -487,7 +529,7 @@ paths:
       description: |
         Orders only move forward: `pending_payment → confirmed → preparing → out_for_delivery → delivered`.
         `cancelled` is possible until delivery. An unpaid order must be `confirmed` first.
-        Admins can do every move. A customer can only cancel their own order while it is `pending_payment`.
+        Admins can do every move. A customer can only cancel their own order while it is `pending_payment`. The assigned courier can only set `out_for_delivery` or `delivered`.
         Confirming issues the invoice; cancelling returns the stock (a paid PayPal order is flagged `refundPending`).
         `nextStatuses` on the order lists the valid moves.
       security: [{ bearerAuth: [] }]
@@ -685,6 +727,13 @@ components:
         address: { type: string, minLength: 5, maxLength: 300 }
         phone: { type: string, minLength: 8, maxLength: 30 }
         notes: { type: string, maxLength: 500 }
+    Courier:
+      type: object
+      nullable: true
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        phone: { type: string, nullable: true }
     Customer:
       type: object
       properties:
@@ -704,6 +753,8 @@ components:
         itemCount: { type: integer }
         products: { type: array, items: { type: string } }
         customer: { $ref: '#/components/schemas/Customer' }
+        courier: { $ref: '#/components/schemas/Courier' }
+        deliveryAddress: { type: string, nullable: true }
         invoiceId: { type: integer, nullable: true }
         createdAt: { type: string, format: date-time }
     Order:
@@ -731,6 +782,7 @@ components:
         invoiceId: { type: integer, nullable: true }
         refundPending: { type: boolean, description: A paid PayPal order was cancelled and must be refunded in PayPal }
         customer: { $ref: '#/components/schemas/Customer' }
+        courier: { $ref: '#/components/schemas/Courier' }
         items:
           type: array
           items:

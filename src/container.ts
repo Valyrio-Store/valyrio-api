@@ -25,6 +25,7 @@ import { createInvoiceRoutes } from "./modules/invoices/presentation/invoice.rou
 
 import { CheckoutPlanner } from "./modules/orders/application/checkout-planner";
 import { OrderService } from "./modules/orders/application/order.service";
+import { PrismaCourierDirectory } from "./modules/orders/infrastructure/prisma-courier-directory";
 import { PrismaOrderRepository } from "./modules/orders/infrastructure/prisma-order.repository";
 import { OrderController } from "./modules/orders/presentation/order.controller";
 import { createOrderRoutes } from "./modules/orders/presentation/order.routes";
@@ -90,7 +91,7 @@ export function buildRouters(): Router[] {
     storeName: env.STORE_NAME,
     whatsappNumber: env.STORE_WHATSAPP_NUMBER,
     timeZone: env.STORE_TIMEZONE,
-  });
+  }, new PrismaCourierDirectory(prisma));
 
   const paypalCheckout = new PayPalCheckoutService(
     planner,

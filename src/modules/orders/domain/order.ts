@@ -32,6 +32,12 @@ export interface OrderCustomer {
   email: string;
 }
 
+export interface OrderCourier {
+  id: number;
+  name: string;
+  phone: string | null;
+}
+
 export interface OrderLine {
   id: number;
   productId: number;
@@ -73,6 +79,7 @@ export interface Order {
   /** Statuses the order can move to next. */
   nextStatuses: OrderStatus[];
   customer: OrderCustomer;
+  courier: OrderCourier | null;
   items: OrderLine[];
   timeline: TimelineEntry[];
 }
@@ -88,6 +95,9 @@ export interface OrderListItem {
   itemCount: number;
   products: string[];
   customer: OrderCustomer;
+  courier: OrderCourier | null;
+  /** Where to deliver it. Couriers work from this list. */
+  deliveryAddress: string | null;
   invoiceId: number | null;
   createdAt: Date;
 }

@@ -53,9 +53,11 @@ const toSummary = (user: Prisma.UserGetPayload<{ include: typeof summaryInclude 
   totalSpentNio: user.orders.reduce((sum, order) => sum + order.totalNio.toNumber(), 0),
 });
 
+const ROLE_ID = { admin: Role.ADMIN, customer: Role.CUSTOMER, courier: Role.COURIER } as const;
+
 const toWhere = (filter: UserFilter): Prisma.UserWhereInput => ({
   ...(filter.status ? { status: DB_STATUS[filter.status] } : {}),
-  ...(filter.role ? { roleId: filter.role === "admin" ? Role.ADMIN : { not: Role.ADMIN } } : {}),
+  ...(filter.role ? { roleId: ROLE_ID[filter.role] } : {}),
   ...(filter.search
     ? {
         OR: [

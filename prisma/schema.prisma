@@ -58,7 +58,8 @@ model User {
   role              Role             @relation(fields: [roleId], references: [id])
   profile           Profile?
   cart              Cart?
-  orders            Order[]
+  orders            Order[]          @relation("OrderCustomer")
+  deliveries        Order[]          @relation("OrderCourier")
   orderEvents       OrderEvent[]
   payments          Payment[]
   biweeklyReports   BiweeklyReport[]
@@ -121,15 +122,19 @@ model Order {
   payerEmail      String?
   payerName       String?
   paidAt          DateTime?
+  /// The courier (role 3) who delivers the order. Set by an admin.
+  courierId       Int?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @default(now()) @updatedAt
-  user            User          @relation(fields: [userId], references: [id])
+  user            User          @relation("OrderCustomer", fields: [userId], references: [id])
+  courier         User?         @relation("OrderCourier", fields: [courierId], references: [id], onDelete: SetNull)
   items           OrderItem[]
   events          OrderEvent[]
   invoice         Invoice?
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([courierId, status])
   @@map("ORDENES")
 }
 

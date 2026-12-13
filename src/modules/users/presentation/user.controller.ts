@@ -25,9 +25,9 @@ export class UserController {
     res.json({ data: await this.users.getSummary(Number(req.params.userId)) });
   };
 
-  createAdmin = async (req: Request, res: Response) => {
-    const admin = await this.users.createAdmin(req.body);
-    res.status(201).location(`${req.baseUrl}/users/${admin.id}`).json({ data: admin });
+  createStaff = async (req: Request, res: Response) => {
+    const staff = await this.users.createStaff(req.body);
+    res.status(201).location(`${req.baseUrl}/users/${staff.id}`).json({ data: staff });
   };
 
   updateStatus = async (req: Request, res: Response) => {

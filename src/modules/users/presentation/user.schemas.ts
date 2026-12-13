@@ -14,8 +14,9 @@ export const updateProfileSchema = z
   .partial()
   .strict();
 
-export const createAdminSchema = z.object({
-  role: z.literal("admin"),
+/** Staff accounts: admins and couriers. Customers register themselves. */
+export const createStaffSchema = z.object({
+  role: z.enum(["admin", "courier"]),
   email,
   password: z.string().min(8, "Password must be at least 8 characters").max(128),
   firstName: z.string().trim().min(1).max(100),
@@ -29,6 +30,6 @@ export const updateStatusSchema = z.object({
 export const listUsersQuerySchema = z.object({
   ...paginationQuery,
   status: z.enum(["active", "inactive"]).optional(),
-  role: z.enum(["admin", "customer"]).optional(),
+  role: z.enum(["admin", "customer", "courier"]).optional(),
   search: z.string().trim().min(1).max(100).optional(),
 });
