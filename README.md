@@ -95,7 +95,30 @@ a courier with `PATCH /orders/{id}/courier` (`{ "courierId": 7 }`, or `null` to 
 bringing the order in the timeline. The courier works from `GET /me/deliveries` (their paid, undelivered orders, with the
 address and phone) and can only mark an order `out_for_delivery` or `delivered`. Everything else stays with admins.
 
-### Admins
+### Emails to customers
+
+The store writes to customers at these moments (no code change needed for any of them):
+
+| When | Email |
+|---|---|
+| Account created (email or Google) | Welcome, "descubre más" |
+| Product added to the cart | The product as it is in the cart |
+| Order placed | WhatsApp: asks to send the order. PayPal: payment received |
+| Status changes to confirmed, preparing, out for delivery, delivered, cancelled | Status update (out for delivery names the courier) |
+| Cart idle for 3 days | One reminder with the cart contents |
+
+Look: `STORE_NAME`, `STORE_TAGLINE`, `STORE_BRAND_COLOR` and `STORE_LOGO_URL` (public URL). Links go to `FRONTEND_URL`.
+Sending uses the Gmail account in `MAIL_USER`/`MAIL_PASS`. A failed email is logged and never fails the request that caused it.
+
+The abandoned-cart reminder is not triggered by a request, so it needs a daily scheduler that runs:
+
+```
+npm run jobs:abandoned-carts
+```
+
+Each cart gets at most one reminder; a change to the cart re-arms it. Any scheduler works (a cron job on the hosting platform, or GitHub Actions on a schedule).
+
+## Admins
 
 Customers register themselves. Admins and couriers are created by an admin with `POST /users` (`role: "admin"` or `"courier"`).
 The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` and run `npm run seed`.

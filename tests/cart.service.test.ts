@@ -67,6 +67,10 @@ class InMemoryCarts implements CartRepository {
   async removeItem(itemId: number) {
     this.items = this.items.filter((item) => item.id !== itemId);
   }
+  activity = new Map<number, Date>();
+  async markActive(cartId: number, at: Date) {
+    this.activity.set(cartId, at);
+  }
   async refreshTotal(cartId: number) {
     this.totals.set(cartId, (await this.findByUser(cartId)).total);
   }
@@ -148,5 +152,28 @@ describe("CartService", () => {
     const cart = await service.removeItem(1, 1);
     expect(cart.items).toEqual([]);
     expect(cart.total).toBe(0);
+  });
+});
+
+describe("cart activity and emails", () => {
+  it("records activity and tells the customer when a product is added", async () => {
+    const product = structuredClone(ring);
+    const carts = new InMemoryCarts([product]);
+    const products = { findById: async (id: number) => (id === product.id ? product : null) } as ProductRepository;
+    const announced: unknown[] = [];
+    const notifier = {
+      welcome: async () => undefined,
+      cartItemAdded: async (userId: number, item: unknown) => void announced.push({ userId, item }),
+      orderPlaced: async () => undefined,
+      orderStatusChanged: async () => undefined,
+    };
+    const at = new Date("2026-12-20T10:00:00Z");
+    const service = new CartService(carts, products, notifier, () => at);
+
+    await service.addItem(1, { productId: 1, quantity: 2, size: "M" });
+
+    expect(carts.activity.get(1)).toEqual(at);
+    expect(announced).toHaveLength(1);
+    expect(announced[0]).toMatchObject({ userId: 1, item: { name: product.name, quantity: 2, size: "M" } });
   });
 });
