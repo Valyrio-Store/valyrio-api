@@ -28,6 +28,13 @@ import { EmailCustomerNotifier, AbandonedCartReminders } from "./modules/notific
 import { NodemailerEmailSender } from "./modules/notifications/infrastructure/nodemailer-email-sender";
 import { PrismaAbandonedCartSource } from "./modules/notifications/infrastructure/prisma-abandoned-cart.source";
 import { Brand, BUNDLED_LOGO } from "./modules/notifications/domain/brand";
+import fs from "node:fs";
+import path from "node:path";
+import { StoredEmailConfig } from "./modules/notifications/application/stored-email-config";
+import { EmailAdminService } from "./modules/notifications/application/email-admin.service";
+import { PrismaEmailConfigStore } from "./modules/notifications/infrastructure/prisma-email-config.store";
+import { EmailController } from "./modules/notifications/presentation/email.controller";
+import { createEmailRoutes } from "./modules/notifications/presentation/email.routes";
 import { TemplatedPasswordResetMailer } from "./modules/notifications/infrastructure/templated-password-reset-mailer";
 import { PrismaCourierDirectory } from "./modules/orders/infrastructure/prisma-courier-directory";
 import { PrismaOrderRepository } from "./modules/orders/infrastructure/prisma-order.repository";
@@ -67,12 +74,21 @@ const brand = (): Brand => ({
   freeShippingFrom: env.STORE_FREE_SHIPPING_FROM,
 });
 
+/** The admin's customizations on top of the configured brand and the shipped text. */
+const emailConfig = () => new StoredEmailConfig(new PrismaEmailConfigStore(prisma), brand());
+
+/** The bundled logo as a data URL, so the admin's preview shows it in a browser (the sent email attaches it inline). */
+const previewLogo = (): string => {
+  const file = path.resolve(__dirname, "../assets/email/logo.png");
+  return fs.existsSync(file) ? `data:image/png;base64,${fs.readFileSync(file).toString("base64")}` : "";
+};
+
 const emailSender = () =>
   new NodemailerEmailSender({ user: env.MAIL_USER, pass: env.MAIL_PASS, fromName: env.MAIL_FROM_NAME });
 
 /** Sends the customer emails. Recipients are read from the users table; inactive accounts get nothing. */
 function buildCustomerNotifier(userRepository: PrismaUserRepository) {
-  return new EmailCustomerNotifier(emailSender(), brand(), {
+  return new EmailCustomerNotifier(emailSender(), emailConfig(), {
     findRecipient: async (userId) => {
       const user = await userRepository.findProfile(userId);
       if (!user || user.status !== "active") return null;
@@ -83,7 +99,7 @@ function buildCustomerNotifier(userRepository: PrismaUserRepository) {
 
 /** Used by the daily job that reminds customers about idle carts. */
 export function buildAbandonedCartReminders(): AbandonedCartReminders {
-  return new AbandonedCartReminders(new PrismaAbandonedCartSource(prisma), emailSender(), brand());
+  return new AbandonedCartReminders(new PrismaAbandonedCartSource(prisma), emailSender(), emailConfig());
 }
 
 /** Wires every module: the only place that knows which implementation backs each port. */
@@ -104,7 +120,7 @@ export function buildRouters(): Router[] {
     hasher,
     new JwtTokenService(env.JWT_SECRET, env.JWT_EXPIRES_IN),
     new GoogleAuthTokenVerifier(env.GOOGLE_CLIENT_ID),
-    new TemplatedPasswordResetMailer(emailSender(), brand()),
+    new TemplatedPasswordResetMailer(emailSender(), emailConfig()),
     cartService,
     undefined,
     notifier,
@@ -154,6 +170,20 @@ export function buildRouters(): Router[] {
     createPaymentRoutes(new PaymentController(paypalCheckout), authenticate),
     createOrderRoutes(new OrderController(orderService), authenticate),
     createInvoiceRoutes(new InvoiceController(new InvoiceService(new PrismaInvoiceRepository(prisma))), authenticate),
+    createEmailRoutes(
+      new EmailController(
+        new EmailAdminService(
+          new PrismaEmailConfigStore(prisma),
+          brand(),
+          emailSender(),
+          storage,
+          env.SUPABASE_BRANDING_BUCKET,
+          previewLogo(),
+        ),
+        async (userId) => (await userRepository.findProfile(userId))?.email ?? null,
+      ),
+      authenticate,
+    ),
     createReportRoutes(new ReportController(new ReportService(new PrismaReportRepository(prisma), env.STORE_TIMEZONE)), authenticate),
   ];
 }

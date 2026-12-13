@@ -1,4 +1,5 @@
 import { Brand, PALETTE as P } from "./brand";
+import { EmailCopy, EmailKey, definitionOf, fillVariables } from "./email-catalog";
 
 export interface RenderedEmail {
   subject: string;
@@ -41,10 +42,35 @@ const greeting = (recipient: Recipient): string =>
 const paragraph = (html: string, extra = ""): string =>
   `<p style="margin:0 0 16px;font-family:${SANS};font-size:15px;line-height:1.65;color:${P.text};${extra}">${html}</p>`;
 
+/** Text the admin wrote, with its variables filled in and any HTML escaped. */
+const text = (value: string, vars: Record<string, string>): string => esc(fillVariables(value, vars));
+
+/** `**bold**` inside already-escaped text. */
+const withBold = (escaped: string): string => escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+/** Free text from the admin as paragraphs: a blank line starts a new one, a single line break stays a break. */
+const messageBlock = (value: string, vars: Record<string, string>, extra = "", field?: EditableField): string => {
+  const html = fillVariables(value, vars)
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => paragraph(withBold(esc(part)).replace(/\n/g, "<br>"), extra))
+    .join("");
+  return html && field ? `<div data-edit="${field}">${html}</div>` : html;
+};
+
+/**
+ * Marks the parts of an email the admin panel lets you click and edit in place.
+ * Mail clients ignore data attributes, so they are always present.
+ */
+type EditableField = "eyebrow" | "title" | "intro" | "message" | "closing" | "ctaLabel" | "logo" | "tagline" | "footerNote";
+
+const copyOf = (key: EmailKey, override?: EmailCopy): EmailCopy => override ?? definitionOf(key).defaults;
+
 /** Gold pill button. Dark text on gold keeps the contrast high. */
 const button = (label: string, href: string): string =>
   `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:30px auto 0"><tr><td align="center" bgcolor="${P.gold}" style="border-radius:999px;background:${P.gold};background-image:linear-gradient(135deg,${P.goldSoft},${P.gold});border:1px solid #b98a35">
-    <a href="${esc(href)}" style="display:inline-block;padding:15px 36px;font-family:${SANS};font-size:15px;font-weight:700;letter-spacing:.02em;color:${P.ink};text-decoration:none">${esc(label)}</a>
+    <a data-edit="ctaLabel" href="${esc(href)}" style="display:inline-block;padding:15px 36px;font-family:${SANS};font-size:15px;font-weight:700;letter-spacing:.02em;color:${P.ink};text-decoration:none">${esc(label)}</a>
   </td></tr></table>`;
 
 const productThumb = (item: EmailItem): string =>
@@ -151,14 +177,14 @@ function frame(brand: Brand, f: Frame): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${P.paper}" style="background:${P.paper}"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px -24px rgba(11,10,9,.55)">
   <tr><td align="center" bgcolor="${P.ink}" style="background:${P.ink};padding:34px 24px 28px">
-    <img src="${esc(brand.logoSrc)}" alt="${esc(brand.storeName)}" width="260" style="display:block;width:260px;max-width:80%;height:auto;margin:0 auto" />
+    <img data-edit="logo" src="${esc(brand.logoSrc)}" alt="${esc(brand.storeName)}" width="260" style="display:block;width:260px;max-width:80%;height:auto;margin:0 auto" />
   </td></tr>
   <tr><td height="3" bgcolor="${P.gold}" style="height:3px;line-height:3px;font-size:0;background:${P.gold};background-image:linear-gradient(90deg,${P.goldDeep},${P.goldLight},${P.goldDeep})">&nbsp;</td></tr>
   <tr><td align="center" bgcolor="${P.ink}" style="background:${P.ink};background-image:linear-gradient(180deg,${P.ink},${P.ink2});padding:40px 40px 46px">
-    <div style="font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:.38em;text-transform:uppercase;color:${P.gold}">${esc(f.eyebrow)}</div>
+    <div data-edit="eyebrow" style="font-family:${SANS};font-size:11px;font-weight:700;letter-spacing:.38em;text-transform:uppercase;color:${P.gold}">${esc(f.eyebrow)}</div>
     <div style="width:44px;height:2px;line-height:2px;font-size:0;background:${P.gold};margin:16px auto 18px">&nbsp;</div>
-    <h1 style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.2;font-weight:700;color:${P.goldLight}">${esc(f.title)}</h1>
-    ${f.intro ? `<p style="margin:14px auto 0;max-width:420px;font-family:${SANS};font-size:15px;line-height:1.6;color:#e6dfd0">${f.intro}</p>` : ""}
+    <h1 data-edit="title" style="margin:0;font-family:${SERIF};font-size:32px;line-height:1.2;font-weight:700;color:${P.goldLight}">${esc(f.title)}</h1>
+    ${f.intro ? `<p data-edit="intro" style="margin:14px auto 0;max-width:420px;font-family:${SANS};font-size:15px;line-height:1.6;color:#e6dfd0">${f.intro}</p>` : ""}
   </td></tr>
   <tr><td bgcolor="${P.card}" style="background:${P.card};padding:36px 40px 40px">
     ${f.body}
@@ -166,14 +192,14 @@ function frame(brand: Brand, f: Frame): string {
   </td></tr>
   ${f.withPerks ? perks(brand) : ""}
   <tr><td align="center" bgcolor="${P.ink}" style="background:${P.ink};padding:30px 28px 32px">
-    <div style="font-family:${SERIF};font-size:15px;font-style:italic;color:${P.goldLight}">${esc(brand.tagline)}</div>
+    <div data-edit="tagline" style="font-family:${SERIF};font-size:15px;font-style:italic;color:${P.goldLight}">${esc(brand.tagline)}</div>
     <div style="margin-top:16px;font-family:${SANS};font-size:13px;line-height:1.9;color:${P.mutedOnInk}">
       ${footerLink(`https://instagram.com/${brand.instagramHandle}`, `@${esc(brand.instagramHandle)}`)}
       &nbsp;·&nbsp; ${footerLink(whatsappUrl(brand), esc(formatPhone(brand.whatsappNumber)))}
       &nbsp;·&nbsp; ${footerLink(url(brand), "Ir a la tienda")}<br>
       ${esc(brand.address)}, ${esc(brand.city)}
     </div>
-    <div style="margin-top:14px;font-family:${SANS};font-size:11px;color:#7d776b">Recibes este correo porque tienes una cuenta en ${esc(brand.storeName)}.</div>
+    <div data-edit="footerNote" style="margin-top:14px;font-family:${SANS};font-size:11px;color:#7d776b">${esc(brand.footerNote ?? `Recibes este correo porque tienes una cuenta en ${brand.storeName}.`)}</div>
   </td></tr>
 </table>
 </td></tr></table>
@@ -204,45 +230,43 @@ const toText = (html: string): string =>
 const render = (subject: string, html: string): RenderedEmail => ({ subject, html, text: toText(html) });
 
 /** Sent once, right after the account is created. */
-export function welcomeEmail(brand: Brand, recipient: Recipient): RenderedEmail {
-  const body = [
-    paragraph(greeting(recipient)),
-    paragraph(
-      `Gracias por crear tu cuenta en <strong>${esc(brand.storeName)}</strong>. Aquí encontrarás accesorios con personalidad: piezas nuevas y las que más se están llevando.`,
-    ),
-    paragraph("Guarda lo que te guste en tu carrito y termina tu compra cuando quieras: por WhatsApp o con PayPal.", "margin-bottom:0"),
-  ].join("");
+export function welcomeEmail(brand: Brand, recipient: Recipient, override?: EmailCopy): RenderedEmail {
+  const copy = copyOf("welcome", override);
+  const vars = { storeName: brand.storeName, firstName: recipient.firstName };
+  const body = [paragraph(greeting(recipient)), messageBlock(copy.message, vars, "", "message")].join("");
   return render(
-    `Te damos la bienvenida a ${brand.storeName}: descubre más`,
+    fillVariables(copy.subject, vars),
     frame(brand, {
       preheader: `Tu cuenta está lista. Descubre más en ${brand.storeName}.`,
-      eyebrow: "Te damos la bienvenida",
-      title: "Descubre más",
-      intro: `Tu cuenta en ${esc(brand.storeName)} ya está lista.`,
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
       body,
-      cta: { label: "Descubrir la colección", href: url(brand, "/shop") },
+      cta: { label: fillVariables(copy.ctaLabel, vars), href: url(brand, "/shop") },
       withPerks: true,
     }),
   );
 }
 
 /** Sent each time a product is added to the cart. */
-export function cartItemEmail(brand: Brand, recipient: Recipient, item: EmailItem): RenderedEmail {
+export function cartItemEmail(brand: Brand, recipient: Recipient, item: EmailItem, override?: EmailCopy): RenderedEmail {
+  const copy = copyOf("cart_item", override);
+  const vars = { storeName: brand.storeName, firstName: recipient.firstName, productName: item.name };
   const body = [
     paragraph(greeting(recipient)),
-    paragraph("Esto es lo que acabas de agregar a tu carrito:"),
+    messageBlock(copy.message, vars, "", "message"),
     itemsList([item]),
-    paragraph("Si lo terminas pronto, aseguras tu talla antes de que se agote.", "margin:16px 0 0"),
+    messageBlock(copy.closing, vars, "margin:16px 0 0", "closing"),
   ].join("");
   return render(
-    `Agregaste ${item.name} a tu carrito`,
+    fillVariables(copy.subject, vars),
     frame(brand, {
       preheader: `${item.name} está en tu carrito.`,
-      eyebrow: "Tu carrito",
-      title: "Buena elección",
-      intro: "Lo guardamos para ti.",
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
       body,
-      cta: { label: "Ver mi carrito", href: url(brand, "/cart") },
+      cta: { label: fillVariables(copy.ctaLabel, vars), href: url(brand, "/cart") },
       withPerks: true,
     }),
   );
@@ -271,13 +295,13 @@ const deliveryHtml = (delivery: OrderDelivery): string =>
     .join("<br>");
 
 /** Sent when the order is created: waiting for WhatsApp payment, or PayPal already paid. */
-export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent): RenderedEmail {
+export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent, override?: EmailCopy): RenderedEmail {
   const paid = content.paymentMethod === "paypal";
-  const intro = paid
-    ? "Recibimos tu pago. Te avisaremos cada vez que tu pedido avance."
-    : "Para confirmar el pago, envía tu pedido a la tienda por WhatsApp con el botón de abajo.";
+  const copy = copyOf(paid ? "order_placed_paypal" : "order_placed_whatsapp", override);
+  const vars = { storeName: brand.storeName, firstName: content.recipient.firstName, orderCode: content.code };
   const body = [
     paragraph(greeting(content.recipient)),
+    messageBlock(copy.message, vars, "", "message"),
     paragraph(
       `Pedido <strong style="font-family:${SERIF};font-size:17px;color:${P.ink}">${esc(content.code)}</strong>`,
       "margin-bottom:4px",
@@ -285,18 +309,19 @@ export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent): Ren
     itemsList(content.items, content.total),
     deliveryHtml(content.delivery) ? infoCard("Entrega", deliveryHtml(content.delivery)) : "",
     infoCard("Pago", paid ? "PayPal · pagado" : "WhatsApp · pendiente de confirmar"),
+    messageBlock(copy.closing, vars, "margin:20px 0 0", "closing"),
   ].join("");
   const cta =
     !paid && content.whatsappUrl
-      ? { label: "Enviar pedido por WhatsApp", href: content.whatsappUrl }
-      : { label: "Ver mis pedidos", href: url(brand, "/account") };
+      ? { label: fillVariables(copy.ctaLabel, vars), href: content.whatsappUrl }
+      : { label: paid ? fillVariables(copy.ctaLabel, vars) : "Ver mis pedidos", href: url(brand, "/account") };
   return render(
-    paid ? `¡Pago recibido! Pedido ${content.code}` : `Recibimos tu pedido ${content.code}`,
+    fillVariables(copy.subject, vars),
     frame(brand, {
       preheader: paid ? `Tu pago de ${content.code} fue recibido.` : `Confirma tu pedido ${content.code} por WhatsApp.`,
-      eyebrow: paid ? "Pago recibido" : "Pedido registrado",
-      title: paid ? "¡Gracias por tu compra!" : "Ya casi es tuyo",
-      intro,
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
       body,
       cta,
     }),
@@ -313,47 +338,26 @@ export interface OrderStatusContent {
   refundPending: boolean;
 }
 
-const STATUS_COPY: Record<
-  OrderStatusContent["status"],
-  { subject: string; eyebrow: string; title: string; intro: string }
-> = {
-  confirmed: {
-    subject: "pago confirmado",
-    eyebrow: "Pago confirmado",
-    title: "Tu pago está confirmado",
-    intro: "Ya tienes tu factura. Pronto empezamos a preparar tu pedido.",
-  },
-  preparing: {
-    subject: "en preparación",
-    eyebrow: "En preparación",
-    title: "Estamos preparando tu pedido",
-    intro: "Lo estamos dejando listo. Te avisaremos en cuanto salga a entrega.",
-  },
-  out_for_delivery: {
-    subject: "va en camino",
-    eyebrow: "En camino",
-    title: "¡Tu pedido va en camino!",
-    intro: "Ya salió a entrega. Mantén tu teléfono a la mano.",
-  },
-  delivered: {
-    subject: "fue entregado",
-    eyebrow: "Entregado",
-    title: "Tu pedido llegó",
-    intro: "Esperamos que lo disfrutes. ¡Gracias por comprar con nosotros!",
-  },
-  cancelled: {
-    subject: "fue cancelado",
-    eyebrow: "Pedido cancelado",
-    title: "Tu pedido fue cancelado",
-    intro: "El stock quedó disponible de nuevo.",
-  },
-};
+const STATUS_KEY = {
+  confirmed: "order_confirmed",
+  preparing: "order_preparing",
+  out_for_delivery: "order_out_for_delivery",
+  delivered: "order_delivered",
+  cancelled: "order_cancelled",
+} as const satisfies Record<OrderStatusContent["status"], EmailKey>;
 
 /** Sent when an admin or courier moves the order to a status the customer should know about. */
-export function orderStatusEmail(brand: Brand, content: OrderStatusContent): RenderedEmail {
-  const copy = STATUS_COPY[content.status];
+export function orderStatusEmail(brand: Brand, content: OrderStatusContent, override?: EmailCopy): RenderedEmail {
+  const copy = copyOf(STATUS_KEY[content.status], override);
+  const vars = {
+    storeName: brand.storeName,
+    firstName: content.recipient.firstName,
+    orderCode: content.code,
+    courierName: content.courier?.name ?? "",
+  };
   const parts: string[] = [
     paragraph(greeting(content.recipient)),
+    messageBlock(copy.message, vars, "", "message"),
     paragraph(`Pedido <strong style="font-family:${SERIF};font-size:17px;color:${P.ink}">${esc(content.code)}</strong>`, "margin-bottom:0"),
   ];
 
@@ -377,16 +381,17 @@ export function orderStatusEmail(brand: Brand, content: OrderStatusContent): Ren
     }
     if (deliveryHtml(content.delivery)) parts.push(infoCard("Dirección de entrega", deliveryHtml(content.delivery)));
   }
+  parts.push(messageBlock(copy.closing, vars, "margin:20px 0 0", "closing"));
 
   return render(
-    `Tu pedido ${content.code} ${copy.subject}`,
+    fillVariables(copy.subject, vars),
     frame(brand, {
-      preheader: `Pedido ${content.code}: ${copy.subject}.`,
-      eyebrow: copy.eyebrow,
-      title: copy.title,
-      intro: copy.intro,
+      preheader: `Pedido ${content.code}: ${fillVariables(copy.eyebrow, vars).toLowerCase()}.`,
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
       body: parts.join(""),
-      cta: { label: "Ver mis pedidos", href: url(brand, "/account") },
+      cta: { label: fillVariables(copy.ctaLabel, vars), href: url(brand, "/account") },
     }),
   );
 }
@@ -398,45 +403,47 @@ export interface AbandonedCartContent {
 }
 
 /** The one reminder sent to a customer whose cart has been idle for days. */
-export function abandonedCartEmail(brand: Brand, content: AbandonedCartContent): RenderedEmail {
+export function abandonedCartEmail(brand: Brand, content: AbandonedCartContent, override?: EmailCopy): RenderedEmail {
+  const copy = copyOf("abandoned_cart", override);
+  const vars = { storeName: brand.storeName, firstName: content.recipient.firstName || "aquí" };
   const body = [
     paragraph(greeting(content.recipient)),
-    paragraph("Dejaste estas piezas en tu carrito. Las guardamos para ti:"),
+    messageBlock(copy.message, vars, "", "message"),
     itemsList(content.items, content.total),
-    paragraph(
-      `Los productos se pueden agotar, así que termina tu compra cuando te quede bien. ¿Dudas? <a href="${esc(whatsappUrl(brand))}" style="color:${P.goldInk};font-weight:700">Escríbenos por WhatsApp</a>.`,
-      "margin:18px 0 0",
-    ),
+    messageBlock(copy.closing, vars, "margin:18px 0 0", "closing"),
   ].join("");
   return render(
-    `Te dejamos tu carrito, ${content.recipient.firstName || "aquí"}`,
+    fillVariables(copy.subject, vars),
     frame(brand, {
       preheader: "Tus productos siguen en tu carrito.",
-      eyebrow: "Tu carrito te espera",
-      title: "¿Te quedaste con ganas?",
-      intro: "Lo que elegiste sigue aquí.",
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
       body,
-      cta: { label: "Terminar mi compra", href: url(brand, "/cart") },
+      cta: { label: fillVariables(copy.ctaLabel, vars), href: url(brand, "/cart") },
       withPerks: true,
     }),
   );
 }
 
 /** Password recovery link. The link works for one hour. */
-export function passwordResetEmail(brand: Brand, resetUrl: string): RenderedEmail {
+export function passwordResetEmail(brand: Brand, resetUrl: string, override?: EmailCopy): RenderedEmail {
+  const copy = copyOf("password_reset", override);
+  const vars = { storeName: brand.storeName };
   const body = [
     paragraph("Hola,"),
-    paragraph("Recibimos una solicitud para restablecer la contraseña de tu cuenta. Si no fuiste tú, puedes ignorar este correo: tu contraseña no cambia."),
-    paragraph("Por seguridad, este enlace expira en una hora.", `color:${P.muted};margin-bottom:0`),
+    messageBlock(copy.message, vars, "", "message"),
+    messageBlock(copy.closing, vars, `color:${P.muted};margin-bottom:0`, "closing"),
   ].join("");
   const fallback = `<p style="margin:26px 0 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${P.muted}">Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:${P.goldInk}">${esc(resetUrl)}</span></p>`;
   return render(
-    "Recupera tu contraseña",
+    fillVariables(copy.subject, vars),
     frame(brand, {
       preheader: "Cambia tu contraseña de forma segura.",
-      eyebrow: "Seguridad",
-      title: "Recupera tu contraseña",
-      body: body + button("Cambiar contraseña", resetUrl) + fallback,
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
+      body: body + button(fillVariables(copy.ctaLabel, vars), resetUrl) + fallback,
     }),
   );
 }

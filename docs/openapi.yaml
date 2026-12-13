@@ -21,6 +21,7 @@ tags:
   - name: Orders
   - name: Invoices
   - name: Reports
+  - name: Emails
 
 paths:
   /auth/register:
@@ -582,10 +583,126 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /email-templates:
+    get:
+      tags: [Emails]
+      summary: Customer emails with their current text (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Every email, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/EmailTemplate' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /email-templates/{key}:
+    parameters: [{ $ref: '#/components/parameters/EmailKey' }]
+    get:
+      tags: [Emails]
+      summary: One email (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: The email, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/EmailTemplate' } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Emails]
+      summary: Edit the text of an email, or switch it on or off (admin)
+      description: A field sent as `null` goes back to the text that ships with the API. Variables the email does not offer are rejected. The password recovery email cannot be switched off (422).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                copy: { $ref: '#/components/schemas/EmailCopyPatch' }
+                enabled: { type: boolean }
+      responses:
+        '200': { description: The updated email, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/EmailTemplate' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Emails]
+      summary: Restore an email to the text that ships with the API (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: The restored email, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/EmailTemplate' } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /email-templates/{key}/preview:
+    parameters: [{ $ref: '#/components/parameters/EmailKey' }]
+    post:
+      tags: [Emails]
+      summary: Render an email with sample data (admin)
+      description: Send an unsaved `copy` to preview edits before saving them.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { copy: { $ref: '#/components/schemas/EmailCopyPatch' } } }
+      responses:
+        '200': { description: Subject and HTML, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { subject: { type: string }, html: { type: string } } } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /email-templates/{key}/test:
+    parameters: [{ $ref: '#/components/parameters/EmailKey' }]
+    post:
+      tags: [Emails]
+      summary: Send the sample email to the signed-in admin (admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { copy: { $ref: '#/components/schemas/EmailCopyPatch' } } }
+      responses:
+        '200': { description: Sent, content: { application/json: { schema: { type: object, properties: { data: { type: object, properties: { sentTo: { type: string } } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /email-settings:
+    get:
+      tags: [Emails]
+      summary: Store identity used in every email (admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Branding, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/EmailBranding' } } } } } }
+    put:
+      tags: [Emails]
+      summary: Change the store name, tagline, footer note or logo URL (admin)
+      description: A field sent as `null` goes back to the configured value.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                storeName: { type: string, nullable: true, maxLength: 60 }
+                tagline: { type: string, nullable: true, maxLength: 120 }
+                footerNote: { type: string, nullable: true, maxLength: 200 }
+                logoUrl: { type: string, nullable: true, description: Public http(s) URL }
+      responses:
+        '200': { description: Branding, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/EmailBranding' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /email-settings/logo:
+    post:
+      tags: [Emails]
+      summary: Upload the logo shown in every email (admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [logo], properties: { logo: { type: string, format: binary } } }
+      responses:
+        '200': { description: Branding, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/EmailBranding' } } } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
+    EmailKey:
+      name: key
+      in: path
+      required: true
+      schema: { type: string, enum: [welcome, cart_item, abandoned_cart, order_placed_whatsapp, order_placed_paypal, order_confirmed, order_preparing, order_out_for_delivery, order_delivered, order_cancelled, password_reset] }
     Id: { name: id, in: path, required: true, schema: { type: integer } }
     UserId: { name: userId, in: path, required: true, schema: { type: integer } }
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -603,6 +720,54 @@ components:
     Unprocessable: { description: A business rule was broken (stock, empty cart, amount mismatch...), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     BadGateway: { description: PayPal failed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   schemas:
+    EmailCopy:
+      type: object
+      description: The editable words of one email. Empty `intro`, `message` or `closing` hide that part.
+      properties:
+        subject: { type: string, maxLength: 150 }
+        eyebrow: { type: string, maxLength: 60 }
+        title: { type: string, maxLength: 120 }
+        intro: { type: string, maxLength: 300 }
+        message: { type: string, maxLength: 2000, description: 'Paragraphs separated by a blank line; **bold** allowed' }
+        closing: { type: string, maxLength: 1000 }
+        ctaLabel: { type: string, maxLength: 40 }
+    EmailCopyPatch:
+      type: object
+      description: Any of the fields of `EmailCopy`; `null` restores the shipped text.
+      additionalProperties: false
+      properties:
+        subject: { type: string, nullable: true }
+        eyebrow: { type: string, nullable: true }
+        title: { type: string, nullable: true }
+        intro: { type: string, nullable: true }
+        message: { type: string, nullable: true }
+        closing: { type: string, nullable: true }
+        ctaLabel: { type: string, nullable: true }
+    EmailTemplate:
+      type: object
+      properties:
+        key: { type: string }
+        group: { type: string, enum: [Cuenta, Carrito, Pedidos, Seguridad] }
+        name: { type: string }
+        trigger: { type: string, description: When the customer receives it }
+        canDisable: { type: boolean }
+        enabled: { type: boolean }
+        copy: { $ref: '#/components/schemas/EmailCopy' }
+        defaults: { $ref: '#/components/schemas/EmailCopy' }
+        customized: { type: array, items: { type: string } }
+        variables:
+          type: array
+          items: { type: object, properties: { name: { type: string }, description: { type: string }, example: { type: string } } }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    EmailBranding:
+      type: object
+      properties:
+        storeName: { type: string }
+        tagline: { type: string }
+        logoUrl: { type: string, nullable: true, description: Custom logo; null means the bundled one }
+        footerNote: { type: string }
+        defaults: { type: object, properties: { storeName: { type: string }, tagline: { type: string }, footerNote: { type: string } } }
+        customized: { type: array, items: { type: string } }
     Error:
       type: object
       properties:

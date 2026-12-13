@@ -304,3 +304,32 @@ model ProductAnalysis {
 
   @@map("ProductoAnalisis")
 }
+
+/// Admin edits to one customer email. A null column means "use the text that ships with the API".
+model EmailTemplate {
+  key         String   @id
+  subject     String?
+  eyebrow     String?
+  title       String?
+  intro       String?
+  message     String?
+  closing     String?
+  ctaLabel    String?  @map("cta_label")
+  enabled     Boolean  @default(true)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedById Int?     @map("updated_by")
+
+  @@map("email_templates")
+}
+
+/// The store identity shown in every email. Single row (id = 1); null columns fall back to configuration.
+model EmailSettings {
+  id         Int      @id @default(1)
+  storeName  String?  @map("store_name")
+  tagline    String?
+  logoUrl    String?  @map("logo_url")
+  footerNote String?  @map("footer_note")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("email_settings")
+}

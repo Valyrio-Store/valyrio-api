@@ -19,6 +19,8 @@ const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_PRODUCTS_BUCKET: z.string().default("products"),
   SUPABASE_AVATARS_BUCKET: z.string().default("avatar"),
+  /** Where the email logo is stored. Defaults to the products bucket, which already exists. */
+  SUPABASE_BRANDING_BUCKET: z.string().default("products"),
 
   PAYPAL_CLIENT_ID: z.string().min(1),
   PAYPAL_CLIENT_SECRET: z.string().min(1),
