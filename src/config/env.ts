@@ -36,6 +36,15 @@ const envSchema = z.object({
   STORE_WHATSAPP_NUMBER: z.string().regex(/^\d{8,15}$/, "digits only, with country code"),
   // Day boundaries for reports and date filters.
   STORE_TIMEZONE: z.string().default("America/Managua"),
+  // Look of the emails.
+  STORE_TAGLINE: z.string().default("Accesorios que hablan por ti"),
+  STORE_INSTAGRAM: z.string().default("valyrio_plus"),
+  STORE_ADDRESS: z.string().default("Shopping Holic, Altamira"),
+  STORE_CITY: z.string().default("Managua, Nicaragua"),
+  // Córdobas. Shown in the emails as the free-shipping perk.
+  STORE_FREE_SHIPPING_FROM: z.coerce.number().positive().default(1500),
+  // Optional public URL that replaces the logo bundled in assets/email/logo.png.
+  STORE_LOGO_URL: z.string().url().optional().or(z.literal("")).transform((value) => value || null),
 });
 
 export type Env = z.infer<typeof envSchema>;

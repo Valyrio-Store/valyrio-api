@@ -83,9 +83,14 @@ model Cart {
   id     Int        @id @default(autoincrement()) @map("carrito_pk")
   userId Int?       @unique @map("usuario_fk")
   total  Decimal    @default(0)
+  /// Last time the cart changed. Carts idle for days get one reminder email.
+  lastActivityAt DateTime  @default(now()) @map("ultimaActividad")
+  /// Set when the abandoned-cart reminder was sent. Cleared by the next change.
+  reminderSentAt DateTime? @map("recordatorioEnviado")
   user   User?      @relation(fields: [userId], references: [id])
   items  CartItem[]
 
+  @@index([reminderSentAt, lastActivityAt])
   @@map("CARRITO")
 }
 

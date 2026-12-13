@@ -1,3 +1,4 @@
+import { CustomerNotifier, noNotifications } from "../../notifications/domain/customer-notifier";
 import { BusinessRuleError, ExternalServiceError, NotFoundError } from "../../../shared/domain/errors";
 import { round2 } from "../../../shared/domain/money";
 import { CheckoutPlanner } from "../../orders/application/checkout-planner";
@@ -24,6 +25,7 @@ export class PayPalCheckoutService {
     private readonly orders: OrderRepository,
     /** Córdobas per US dollar. */
     private readonly exchangeRate: number,
+    private readonly notifier: CustomerNotifier = noNotifications,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -113,6 +115,7 @@ export class PayPalCheckoutService {
     });
 
     await this.payments.markCaptured(paypalOrderId, this.now());
+    void this.notifier.orderPlaced(order, null);
     return order;
   }
 
