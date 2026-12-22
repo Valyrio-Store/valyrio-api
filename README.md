@@ -39,6 +39,11 @@ environment variables it asks for (see `.env.example` for what each one is). Eve
 - `CORS_ORIGINS` and `FRONTEND_URL` must be the web's public address.
 - The abandoned-cart reminder is a separate job (`npm run jobs:abandoned-carts`); a commented cron service is in `render.yaml`.
 - Health check: `GET /health`.
+- **Free plan sleeps.** A free Render instance spins down after 15 minutes without traffic and takes up to a minute to wake
+  (every start also runs the migrations and the seed). To keep it awake for a demo, point an uptime monitor (for example
+  UptimeRobot) at `https://<your-service>.onrender.com/health` every 5 minutes: 750 free hours a month cover one service
+  running all month. For real customers move to a paid plan by changing `plan: free` to `plan: starter` in `render.yaml`.
+- A free Supabase project can also pause after a period of inactivity: check the project's plan and status before relying on it.
 
 ## Architecture
 
