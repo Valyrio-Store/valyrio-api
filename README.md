@@ -25,6 +25,26 @@ The app refuses to start when a required variable is missing or invalid (see `sr
 
 Interactive docs: `http://localhost:3000/api/docs`. The source of truth is [`docs/openapi.yaml`](docs/openapi.yaml). Health check: `GET /health`.
 
+## Deploying (Render + Supabase)
+
+`render.yaml` is a Render Blueprint. In Render choose **New → Blueprint**, pick this repository and fill in the
+environment variables it asks for (see `.env.example` for what each one is). Every start of the service runs
+`prisma migrate deploy`, then the idempotent seed (roles and the first admin from `SEED_ADMIN_*`), then the API.
+
+- **Back up the database first.** Migrations drop the unused legacy tables (`INVENTARIO`, `MATERIAL`, `PRO_SERIGRAFIADO`,
+  `PRO_POSTERS`, `PRO_IMPRESION`) and restructure orders. If the database holds real data, take a Supabase backup
+  (or `pg_dump`) before the first deploy.
+- `DATABASE_URL` is the Supabase transaction pooler (port 6543, with `?pgbouncer=true`); `DIRECT_URL` is the
+  session pooler (port 5432), which migrations use.
+- `CORS_ORIGINS` and `FRONTEND_URL` must be the web's public address.
+- The abandoned-cart reminder is a separate job (`npm run jobs:abandoned-carts`); a commented cron service is in `render.yaml`.
+- Health check: `GET /health`.
+- **Free plan sleeps.** A free Render instance spins down after 15 minutes without traffic and takes up to a minute to wake
+  (every start also runs the migrations and the seed). To keep it awake for a demo, point an uptime monitor (for example
+  UptimeRobot) at `https://<your-service>.onrender.com/health` every 5 minutes: 750 free hours a month cover one service
+  running all month. For real customers move to a paid plan by changing `plan: free` to `plan: starter` in `render.yaml`.
+- A free Supabase project can also pause after a period of inactivity: check the project's plan and status before relying on it.
+
 ## Architecture
 
 Clean Architecture, split by module. Dependencies only point inwards: `presentation → application → domain`, and `infrastructure` implements the interfaces (ports) that `domain` and `application` define.

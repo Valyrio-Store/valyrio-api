@@ -1,0 +1,47 @@
+# Render Blueprint for the Valyrio API. Secrets are not stored here: Render asks for every
+# `sync: false` value the first time the blueprint is applied (or in the service's Environment tab).
+services:
+  - type: web
+    name: valyrio-api
+    runtime: node
+    # The database is in Supabase us-west-2, so Oregon keeps the latency low.
+    region: oregon
+    # A free instance sleeps after 15 minutes without traffic: fine for tests, not for real customers.
+    plan: free
+    # devDependencies are needed to build (typescript) and to run migrations and the seed (prisma, tsx).
+    buildCommand: npm ci --include=dev && npm run build
+    # Applies pending migrations and creates the roles and the first admin (both are idempotent) before listening.
+    startCommand: npx prisma migrate deploy && npm run seed && npm start
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: PAYPAL_ENVIRONMENT, value: sandbox }
+      # Supabase: DATABASE_URL is the transaction pooler (port 6543, ?pgbouncer=true); DIRECT_URL is the session pooler (5432) used by migrations.
+      - { key: DATABASE_URL, sync: false }
+      - { key: DIRECT_URL, sync: false }
+      # The web origin, with no trailing slash. CORS_ORIGINS accepts a comma-separated list.
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_ANON_KEY, sync: false }
+      - { key: PAYPAL_CLIENT_ID, sync: false }
+      - { key: PAYPAL_CLIENT_SECRET, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      # Gmail account and app password that send the customer emails.
+      - { key: MAIL_USER, sync: false }
+      - { key: MAIL_PASS, sync: false }
+      # First admin, created once when the account does not exist.
+      - { key: SEED_ADMIN_EMAIL, sync: false }
+      - { key: SEED_ADMIN_PASSWORD, sync: false }
+
+  # Abandoned-cart reminders, once a day. Render cron jobs are paid, so this is left commented out:
+  # uncomment it (and copy the same environment variables) when the store goes live.
+  # - type: cron
+  #   name: valyrio-abandoned-carts
+  #   runtime: node
+  #   region: oregon
+  #   schedule: "0 15 * * *"   # 09:00 in Managua (UTC-6)
+  #   buildCommand: npm ci --include=dev && npx prisma generate
+  #   startCommand: npm run jobs:abandoned-carts
