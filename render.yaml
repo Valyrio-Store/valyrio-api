@@ -29,6 +29,8 @@ services:
       - { key: PAYPAL_CLIENT_ID, sync: false }
       - { key: PAYPAL_CLIENT_SECRET, sync: false }
       - { key: GOOGLE_CLIENT_ID, sync: false }
+      # Required: digits only, with country code (for example 50581450473). Customers send their order to this WhatsApp.
+      - { key: STORE_WHATSAPP_NUMBER, sync: false }
       # Gmail account and app password that send the customer emails.
       - { key: MAIL_USER, sync: false }
       - { key: MAIL_PASS, sync: false }
