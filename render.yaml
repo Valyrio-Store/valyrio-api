@@ -11,7 +11,7 @@ services:
     # devDependencies are needed to build (typescript) and to run migrations and the seed (prisma, tsx).
     buildCommand: npm ci --include=dev && npm run build
     # Applies pending migrations and creates the roles and the first admin (both are idempotent) before listening.
-    startCommand: npx prisma migrate deploy && npm run seed && npm start
+    startCommand: npx prisma migrate deploy && npm run prisma:seed && npm start
     healthCheckPath: /health
     envVars:
       - { key: NODE_VERSION, value: "22" }
