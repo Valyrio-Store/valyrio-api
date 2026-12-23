@@ -163,7 +163,7 @@ The password recovery email can be edited but not switched off.
 ## Admins
 
 Customers register themselves. Admins and couriers are created by an admin with `POST /users` (`role: "admin"` or `"courier"`).
-The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` and run `npm run seed`.
+The very first one comes from the seed: set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` and run `npm run prisma:seed`.
 
 ## Endpoints
 
