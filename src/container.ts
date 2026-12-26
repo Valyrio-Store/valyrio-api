@@ -27,6 +27,8 @@ import { OrderService } from "./modules/orders/application/order.service";
 import { EmailCustomerNotifier, AbandonedCartReminders } from "./modules/notifications/application/customer-notifier.service";
 import { NodemailerEmailSender } from "./modules/notifications/infrastructure/nodemailer-email-sender";
 import { PrismaAbandonedCartSource } from "./modules/notifications/infrastructure/prisma-abandoned-cart.source";
+import { HttpEmailSender } from "./modules/notifications/infrastructure/http-email-sender";
+import { EmailSender } from "./modules/notifications/domain/email";
 import { Brand, BUNDLED_LOGO } from "./modules/notifications/domain/brand";
 import fs from "node:fs";
 import path from "node:path";
@@ -83,8 +85,15 @@ const previewLogo = (): string => {
   return fs.existsSync(file) ? `data:image/png;base64,${fs.readFileSync(file).toString("base64")}` : "";
 };
 
-const emailSender = () =>
-  new NodemailerEmailSender({ user: env.MAIL_USER, pass: env.MAIL_PASS, fromName: env.MAIL_FROM_NAME });
+const emailSender = (): EmailSender =>
+  env.EMAIL_PROVIDER === "smtp"
+    ? new NodemailerEmailSender({ user: env.MAIL_USER, pass: env.MAIL_PASS, fromName: env.MAIL_FROM_NAME })
+    : new HttpEmailSender({
+        provider: env.EMAIL_PROVIDER,
+        apiKey: env.EMAIL_API_KEY,
+        fromAddress: env.MAIL_FROM_ADDRESS || env.MAIL_USER,
+        fromName: env.MAIL_FROM_NAME,
+      });
 
 /** Sends the customer emails. Recipients are read from the users table; inactive accounts get nothing. */
 function buildCustomerNotifier(userRepository: PrismaUserRepository) {

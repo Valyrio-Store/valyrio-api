@@ -32,6 +32,9 @@ services:
       # Gmail account and app password that send the customer emails.
       - { key: MAIL_USER, sync: false }
       - { key: MAIL_PASS, sync: false }
+      - { key: EMAIL_PROVIDER, value: smtp }
+      - { key: EMAIL_API_KEY, sync: false }
+      - { key: MAIL_FROM_ADDRESS, sync: false }
       # First admin, created once when the account does not exist.
       - { key: SEED_ADMIN_EMAIL, sync: false }
       - { key: SEED_ADMIN_PASSWORD, sync: false }
