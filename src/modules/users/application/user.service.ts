@@ -53,9 +53,11 @@ export class UserService {
   }
 
   /** Creates an admin or courier account, so nobody has to insert one into the database by hand. */
-  async createStaff(input: CreateStaffInput): Promise<UserProfile> {
+  /** The photo is optional: without one the web shows a generic picture for the role. */
+  async createStaff(input: CreateStaffInput, avatar?: UploadedFile): Promise<UserProfile> {
     if (await this.users.findAccountByEmail(input.email)) throw new ConflictError("Email is already registered");
 
+    const avatarUrl = avatar ? await this.storage.upload(this.avatarsBucket, avatar) : undefined;
     const account = await this.users.create({
       email: input.email,
       passwordHash: await this.hasher.hash(input.password),
@@ -63,6 +65,7 @@ export class UserService {
       firstName: input.firstName,
       lastName: input.lastName,
       address: "",
+      ...(avatarUrl ? { avatarUrl } : {}),
     });
     return this.getProfile(account.id);
   }

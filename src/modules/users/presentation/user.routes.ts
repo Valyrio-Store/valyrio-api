@@ -24,7 +24,7 @@ export function createUserRoutes(controller: UserController, authenticate: Reque
 
   // Administration
   router.get("/users", ...adminOnly, validate({ query: listUsersQuerySchema }), asyncHandler(controller.list));
-  router.post("/users", ...adminOnly, validate({ body: createStaffSchema }), asyncHandler(controller.createStaff));
+  router.post("/users", ...adminOnly, imageUpload.single("avatar"), validate({ body: createStaffSchema }), asyncHandler(controller.createStaff));
   router.get("/users/:userId", ...adminOnly, validate({ params: userIdParamsSchema }), asyncHandler(controller.getById));
   router.patch(
     "/users/:userId/status",
