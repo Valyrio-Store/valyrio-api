@@ -20,6 +20,10 @@ export class NodemailerEmailSender implements EmailSender {
     this.transporter = nodemailer.createTransport({
       service: "gmail",
       auth: { user: config.user, pass: config.pass },
+      // Fail fast when the host blocks outbound SMTP instead of keeping sockets open for minutes.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
     if (!fs.existsSync(LOGO_FILE)) console.warn(`[notifications] logo not found at ${LOGO_FILE}: emails will go without it`);
   }
