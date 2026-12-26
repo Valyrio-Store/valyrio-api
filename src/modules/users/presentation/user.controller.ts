@@ -26,7 +26,8 @@ export class UserController {
   };
 
   createStaff = async (req: Request, res: Response) => {
-    const staff = await this.users.createStaff(req.body);
+    const avatar = req.file ? toUploadedFile(req.file) : undefined;
+    const staff = await this.users.createStaff(req.body, avatar);
     res.status(201).location(`${req.baseUrl}/users/${staff.id}`).json({ data: staff });
   };
 
