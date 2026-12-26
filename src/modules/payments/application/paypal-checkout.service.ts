@@ -2,7 +2,7 @@ import { CustomerNotifier, noNotifications } from "../../notifications/domain/cu
 import { BusinessRuleError, ExternalServiceError, NotFoundError } from "../../../shared/domain/errors";
 import { round2 } from "../../../shared/domain/money";
 import { CheckoutPlanner } from "../../orders/application/checkout-planner";
-import { Delivery, Order } from "../../orders/domain/order";
+import { CheckoutDelivery, Order } from "../../orders/domain/order";
 import { OrderRepository } from "../../orders/domain/order.repository";
 import { CapturedPayment, GatewayOrder, PaymentLine, PaymentRecord, PaymentSnapshot } from "../domain/payment";
 import { PaymentGateway } from "../domain/payment-gateway";
@@ -29,8 +29,8 @@ export class PayPalCheckoutService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async createPayment(userId: number, delivery: Delivery): Promise<GatewayOrder> {
-    const plan = await this.planner.plan(userId);
+  async createPayment(userId: number, { zoneId, ...delivery }: CheckoutDelivery): Promise<GatewayOrder> {
+    const plan = await this.planner.plan(userId, zoneId);
 
     // PayPal needs each unit price in whole cents, and the sum of the items must equal the total.
     const lines: PaymentLine[] = plan.lines.map((line) => {
@@ -47,7 +47,8 @@ export class PayPalCheckoutService {
         subtotalUsd: round2(unitPriceUsd * line.quantity),
       };
     });
-    const amountUsd = round2(lines.reduce((sum, line) => sum + line.subtotalUsd, 0));
+    const shippingUsd = round2(plan.shipping.amountNio / this.exchangeRate);
+    const amountUsd = round2(lines.reduce((sum, line) => sum + line.subtotalUsd, 0) + shippingUsd);
     if (amountUsd <= 0) throw new BusinessRuleError("The order total is too low to charge");
 
     const order = await this.gateway.createOrder(
@@ -58,9 +59,21 @@ export class PayPalCheckoutService {
         quantity: planned.quantity,
         unitAmountUsd: lines[index].unitPriceUsd,
       })),
+      { amountUsd: shippingUsd },
     );
 
-    const snapshot: PaymentSnapshot = { lines, delivery, totalNio: plan.totalNio };
+    const snapshot: PaymentSnapshot = {
+      lines,
+      delivery,
+      shipping: {
+        zoneId: plan.shipping.zoneId,
+        zoneName: plan.shipping.zoneName,
+        carrier: plan.shipping.carrier,
+        amountNio: plan.shipping.amountNio,
+        amountUsd: shippingUsd,
+      },
+      totalNio: plan.totalNio,
+    };
     await this.payments.create({
       paypalOrderId: order.id,
       userId,
@@ -100,6 +113,12 @@ export class PayPalCheckoutService {
         subtotal: line.subtotalUsd,
       })),
       delivery: payment.snapshot.delivery,
+      shipping: {
+        zoneId: payment.snapshot.shipping?.zoneId ?? null,
+        zoneName: payment.snapshot.shipping?.zoneName ?? null,
+        carrier: payment.snapshot.shipping?.carrier ?? null,
+        amountNio: payment.snapshot.shipping?.amountNio ?? 0,
+      },
       payer: { email: captured.payerEmail, name: captured.payerName },
       paypalOrderId,
       paidAt: this.now(),

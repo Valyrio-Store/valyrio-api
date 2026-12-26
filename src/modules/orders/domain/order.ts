@@ -26,6 +26,21 @@ export interface Delivery {
   notes: string | null;
 }
 
+/** What the customer sends at checkout: where to deliver and in which zone (which sets the fee). */
+export interface CheckoutDelivery extends Delivery {
+  zoneId: number;
+}
+
+/** Delivery fee and zone, frozen when the order was placed. */
+export interface OrderShipping {
+  zone: string | null;
+  carrier: string | null;
+  /** Córdobas, already included in the order total. */
+  amountNio: number;
+  /** The carrier (Cargo Trans) is paid by the customer on arrival; nothing was added to the total. */
+  toBeArranged: boolean;
+}
+
 export interface OrderCustomer {
   id: number;
   name: string;
@@ -69,6 +84,7 @@ export interface Order {
   totalNio: number;
   exchangeRate: number | null;
   delivery: Delivery;
+  shipping: OrderShipping;
   payerEmail: string | null;
   payerName: string | null;
   paidAt: Date | null;

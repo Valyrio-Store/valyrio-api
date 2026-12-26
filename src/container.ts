@@ -22,6 +22,10 @@ import { PrismaInvoiceRepository } from "./modules/invoices/infrastructure/prism
 import { InvoiceController } from "./modules/invoices/presentation/invoice.controller";
 import { createInvoiceRoutes } from "./modules/invoices/presentation/invoice.routes";
 
+import { ShippingService } from "./modules/shipping/application/shipping.service";
+import { PrismaShippingRepository } from "./modules/shipping/infrastructure/prisma-shipping.repository";
+import { ShippingController } from "./modules/shipping/presentation/shipping.controller";
+import { createShippingRoutes } from "./modules/shipping/presentation/shipping.routes";
 import { CheckoutPlanner } from "./modules/orders/application/checkout-planner";
 import { OrderService } from "./modules/orders/application/order.service";
 import { EmailCustomerNotifier, AbandonedCartReminders } from "./modules/notifications/application/customer-notifier.service";
@@ -122,7 +126,8 @@ export function buildRouters(): Router[] {
   const cartRepository = new PrismaCartRepository(prisma);
   const cartService = new CartService(cartRepository, productRepository, notifier);
   const orderRepository = new PrismaOrderRepository(prisma);
-  const planner = new CheckoutPlanner(cartRepository, productRepository);
+  const shippingService = new ShippingService(new PrismaShippingRepository(prisma));
+  const planner = new CheckoutPlanner(cartRepository, productRepository, shippingService);
 
   const authService = new AuthService(
     userRepository,
@@ -176,6 +181,7 @@ export function buildRouters(): Router[] {
       optionalAuthenticate,
     ),
     createCartRoutes(new CartController(cartService), authenticate),
+    createShippingRoutes(new ShippingController(shippingService), authenticate),
     createPaymentRoutes(new PaymentController(paypalCheckout), authenticate),
     createOrderRoutes(new OrderController(orderService), authenticate),
     createInvoiceRoutes(new InvoiceController(new InvoiceService(new PrismaInvoiceRepository(prisma))), authenticate),

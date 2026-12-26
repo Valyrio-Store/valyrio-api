@@ -2,7 +2,7 @@ import { Page, PageRequest } from "../../../shared/application/pagination";
 import { AuthUser, isAdmin } from "../../../shared/domain/auth-user";
 import { BusinessRuleError, ConflictError, ForbiddenError, NotFoundError } from "../../../shared/domain/errors";
 import { addDays, parseLocalDate } from "../../../shared/domain/store-time";
-import { Delivery, Order, OrderListItem, OrderStatus, PaymentMethod } from "../domain/order";
+import { CheckoutDelivery, Order, OrderListItem, OrderStatus, PaymentMethod } from "../domain/order";
 import { canTransition } from "../domain/order-status";
 import { CourierDirectory, OrderFilter, OrderRepository, StatusChange } from "../domain/order.repository";
 import { buildWhatsAppMessage, buildWhatsAppUrl } from "../domain/whatsapp-message";
@@ -51,8 +51,8 @@ export class OrderService {
    * The customer then sends it to the store on WhatsApp and an admin confirms
    * the payment, which issues the invoice.
    */
-  async placeWhatsAppOrder(userId: number, delivery: Delivery): Promise<PlacedWhatsAppOrder> {
-    const plan = await this.planner.plan(userId);
+  async placeWhatsAppOrder(userId: number, { zoneId, ...delivery }: CheckoutDelivery): Promise<PlacedWhatsAppOrder> {
+    const plan = await this.planner.plan(userId, zoneId);
 
     const order = await this.orders.place({
       userId,
@@ -71,6 +71,7 @@ export class OrderService {
         subtotal: line.subtotal,
       })),
       delivery,
+      shipping: { zoneId: plan.shipping.zoneId, zoneName: plan.shipping.zoneName, carrier: plan.shipping.carrier, amountNio: plan.shipping.amountNio },
       stockPolicy: "strict",
       note: "Order placed. Waiting for payment confirmation on WhatsApp",
     });
@@ -82,6 +83,7 @@ export class OrderService {
       total: order.total,
       currency: order.currency,
       delivery,
+      shipping: order.shipping,
     });
     const whatsappUrl = buildWhatsAppUrl(this.config.whatsappNumber, message);
     void this.notifier.orderPlaced(order, whatsappUrl);

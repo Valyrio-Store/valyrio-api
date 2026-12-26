@@ -34,6 +34,8 @@ export interface OrderDraft {
   exchangeRate: number | null;
   lines: DraftLine[];
   delivery: Delivery;
+  /** Zone and fee in córdobas, already part of `total`. */
+  shipping: { zoneId: number | null; zoneName: string | null; carrier: string | null; amountNio: number };
   payer?: { email: string | null; name: string | null };
   /** Makes placing idempotent: the same PayPal order never creates two orders. */
   paypalOrderId?: string;

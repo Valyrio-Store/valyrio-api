@@ -1,0 +1,508 @@
+[
+ {
+  "group": "Distrito I – Zona central y sureste",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Altamira",
+    "priceNio": 70
+   },
+   {
+    "name": "Bosques de Altamira",
+    "priceNio": 70
+   },
+   {
+    "name": "Los Robles",
+    "priceNio": 80
+   },
+   {
+    "name": "Reparto San Juan",
+    "priceNio": 80
+   },
+   {
+    "name": "Bolonia",
+    "priceNio": 90
+   },
+   {
+    "name": "Tiscapa",
+    "priceNio": 90
+   },
+   {
+    "name": "Villa Fontana",
+    "priceNio": 90
+   },
+   {
+    "name": "Casa Fontana",
+    "priceNio": 90
+   },
+   {
+    "name": "Altos de Nejapa",
+    "priceNio": 100
+   },
+   {
+    "name": "Altos de Santo Domingo",
+    "priceNio": 120
+   },
+   {
+    "name": "Altos de las Cumbres",
+    "priceNio": 120
+   }
+  ]
+ },
+ {
+  "group": "Distrito II – Zona occidental",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "El Carmen",
+    "priceNio": 90
+   },
+   {
+    "name": "San Sebastián",
+    "priceNio": 90
+   },
+   {
+    "name": "Cristo del Rosario",
+    "priceNio": 100
+   },
+   {
+    "name": "Monseñor Lezcano",
+    "priceNio": 100
+   },
+   {
+    "name": "Santa Ana Norte",
+    "priceNio": 100
+   },
+   {
+    "name": "Santa Ana Sur",
+    "priceNio": 100
+   },
+   {
+    "name": "Linda Vista Norte",
+    "priceNio": 110
+   },
+   {
+    "name": "Linda Vista Sur",
+    "priceNio": 110
+   },
+   {
+    "name": "Las Palmas",
+    "priceNio": 110
+   },
+   {
+    "name": "Batahola Norte",
+    "priceNio": 120
+   },
+   {
+    "name": "Batahola Sur",
+    "priceNio": 120
+   },
+   {
+    "name": "Las Brisas",
+    "priceNio": 120
+   },
+   {
+    "name": "Valle Dorado",
+    "priceNio": 130
+   },
+   {
+    "name": "Motastepe",
+    "priceNio": 140
+   },
+   {
+    "name": "Residencial Motastepe",
+    "priceNio": 140
+   }
+  ]
+ },
+ {
+  "group": "Distrito III – Zona suroeste",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Altagracia",
+    "priceNio": 100
+   },
+   {
+    "name": "El Recreo",
+    "priceNio": 100
+   },
+   {
+    "name": "San Judas",
+    "priceNio": 110
+   },
+   {
+    "name": "Andrés Castro",
+    "priceNio": 110
+   },
+   {
+    "name": "Sierra Maestra",
+    "priceNio": 120
+   },
+   {
+    "name": "Camilo Ortega",
+    "priceNio": 120
+   },
+   {
+    "name": "Belmonte",
+    "priceNio": 150
+   },
+   {
+    "name": "Reparto San Ángel",
+    "priceNio": 120
+   },
+   {
+    "name": "Villa Roma",
+    "priceNio": 130
+   },
+   {
+    "name": "Lomas de Guadalupe",
+    "priceNio": 130
+   },
+   {
+    "name": "Lomas de Ticomo",
+    "priceNio": 150
+   },
+   {
+    "name": "Residencial Santa Anita",
+    "priceNio": 150
+   }
+  ]
+ },
+ {
+  "group": "Distrito IV – Zona centro-oriental",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Ciudad Jardín",
+    "priceNio": 90
+   },
+   {
+    "name": "Bello Horizonte",
+    "priceNio": 100
+   },
+   {
+    "name": "Ducualí",
+    "priceNio": 100
+   },
+   {
+    "name": "El Edén",
+    "priceNio": 100
+   },
+   {
+    "name": "María Auxiliadora",
+    "priceNio": 100
+   },
+   {
+    "name": "San José Oriental",
+    "priceNio": 100
+   },
+   {
+    "name": "Campo Bruce",
+    "priceNio": 110
+   },
+   {
+    "name": "Larreynaga",
+    "priceNio": 110
+   },
+   {
+    "name": "Pedro Joaquín Chamorro",
+    "priceNio": 110
+   },
+   {
+    "name": "Tenderí",
+    "priceNio": 110
+   },
+   {
+    "name": "Colonia Managua",
+    "priceNio": 110
+   },
+   {
+    "name": "Santa Clara",
+    "priceNio": 120
+   }
+  ]
+ },
+ {
+  "group": "Distrito V – Zona sur",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Reparto Schick",
+    "priceNio": 90
+   },
+   {
+    "name": "Barrio Ariel Darce",
+    "priceNio": 90
+   },
+   {
+    "name": "Barrio René Polanco",
+    "priceNio": 100
+   },
+   {
+    "name": "Barrio Milagro de Dios",
+    "priceNio": 100
+   },
+   {
+    "name": "Colonia Nicarao",
+    "priceNio": 100
+   },
+   {
+    "name": "Colonia 14 de Septiembre",
+    "priceNio": 100
+   },
+   {
+    "name": "Colonia 10 de Junio",
+    "priceNio": 100
+   },
+   {
+    "name": "Barrio Walter Ferretti",
+    "priceNio": 110
+   },
+   {
+    "name": "Las Colinas",
+    "priceNio": 130
+   },
+   {
+    "name": "Santo Domingo",
+    "priceNio": 130
+   },
+   {
+    "name": "Jardines de Veracruz",
+    "priceNio": 140
+   },
+   {
+    "name": "Lomas de Santo Domingo",
+    "priceNio": 150
+   },
+   {
+    "name": "Km 15 carretera a Ticuantepe",
+    "priceNio": 150
+   }
+  ]
+ },
+ {
+  "group": "Distrito VI – Zona noreste",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Américas 2",
+    "priceNio": 90
+   },
+   {
+    "name": "Ciudadela Nicaragua",
+    "priceNio": 90
+   },
+   {
+    "name": "Reparto Rubenia",
+    "priceNio": 90
+   },
+   {
+    "name": "Villa Reconciliación",
+    "priceNio": 100
+   },
+   {
+    "name": "Villa Progreso",
+    "priceNio": 100
+   },
+   {
+    "name": "Miguel Gutiérrez",
+    "priceNio": 110
+   },
+   {
+    "name": "Unidad de Propósito",
+    "priceNio": 110
+   },
+   {
+    "name": "Bertha Díaz",
+    "priceNio": 110
+   },
+   {
+    "name": "Waspán Sur",
+    "priceNio": 120
+   },
+   {
+    "name": "Camilo Chamorro",
+    "priceNio": 120
+   },
+   {
+    "name": "Las Mercedes",
+    "priceNio": 130
+   },
+   {
+    "name": "Sabana Grande",
+    "priceNio": 150
+   }
+  ]
+ },
+ {
+  "group": "Distrito VII – Zona este",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Villa Libertad",
+    "priceNio": 100
+   },
+   {
+    "name": "Villa Venezuela",
+    "priceNio": 100
+   },
+   {
+    "name": "Villa Revolución",
+    "priceNio": 100
+   },
+   {
+    "name": "Primero de Mayo",
+    "priceNio": 100
+   },
+   {
+    "name": "Laureles Norte",
+    "priceNio": 110
+   },
+   {
+    "name": "Villa Fraternidad",
+    "priceNio": 110
+   },
+   {
+    "name": "Villa Flor",
+    "priceNio": 110
+   },
+   {
+    "name": "Villa Japón",
+    "priceNio": 120
+   },
+   {
+    "name": "Américas 1",
+    "priceNio": 100
+   },
+   {
+    "name": "Américas 3",
+    "priceNio": 110
+   },
+   {
+    "name": "Américas 4",
+    "priceNio": 120
+   },
+   {
+    "name": "Sabana Grande",
+    "priceNio": 150
+   }
+  ]
+ },
+ {
+  "group": "Municipios cercanos",
+  "carrier": "local",
+  "zones": [
+   {
+    "name": "Ciudad Sandino centro",
+    "priceNio": 150
+   },
+   {
+    "name": "Ciudad Sandino Zona 6",
+    "priceNio": 160
+   },
+   {
+    "name": "Ciudad Sandino Zona 7",
+    "priceNio": 170
+   },
+   {
+    "name": "Ticuantepe centro",
+    "priceNio": 150
+   },
+   {
+    "name": "Residenciales de Ticuantepe",
+    "priceNio": 170
+   },
+   {
+    "name": "El Crucero centro",
+    "priceNio": 220
+   },
+   {
+    "name": "Tipitapa centro",
+    "priceNio": 250
+   },
+   {
+    "name": "Empalme de Tipitapa",
+    "priceNio": 280
+   },
+   {
+    "name": "San Rafael del Sur centro",
+    "priceNio": 400
+   },
+   {
+    "name": "San Francisco Libre centro",
+    "priceNio": 500
+   }
+  ]
+ },
+ {
+  "group": "Otros departamentos (Cargo Trans)",
+  "carrier": "cargo_trans",
+  "zones": [
+   {
+    "name": "Boaco",
+    "priceNio": null
+   },
+   {
+    "name": "Carazo",
+    "priceNio": null
+   },
+   {
+    "name": "Chinandega",
+    "priceNio": null
+   },
+   {
+    "name": "Chontales",
+    "priceNio": null
+   },
+   {
+    "name": "Estelí",
+    "priceNio": null
+   },
+   {
+    "name": "Granada",
+    "priceNio": null
+   },
+   {
+    "name": "Jinotega",
+    "priceNio": null
+   },
+   {
+    "name": "León",
+    "priceNio": null
+   },
+   {
+    "name": "Madriz",
+    "priceNio": null
+   },
+   {
+    "name": "Masaya",
+    "priceNio": null
+   },
+   {
+    "name": "Matagalpa",
+    "priceNio": null
+   },
+   {
+    "name": "Nueva Segovia",
+    "priceNio": null
+   },
+   {
+    "name": "Río San Juan",
+    "priceNio": null
+   },
+   {
+    "name": "Rivas",
+    "priceNio": null
+   },
+   {
+    "name": "Costa Caribe Norte (RACCN)",
+    "priceNio": null
+   },
+   {
+    "name": "Costa Caribe Sur (RACCS)",
+    "priceNio": null
+   }
+  ]
+ }
+]
