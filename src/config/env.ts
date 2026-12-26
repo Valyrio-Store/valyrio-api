@@ -31,6 +31,11 @@ const envSchema = z.object({
   MAIL_USER: z.string().default(""),
   MAIL_PASS: z.string().default(""),
   MAIL_FROM_NAME: z.string().default("Valyrio"),
+  /** How email is delivered: "smtp" (Gmail), or an HTTPS API for hosts that block SMTP (Render/Railway free). */
+  EMAIL_PROVIDER: z.enum(["smtp", "resend", "brevo"]).default("smtp"),
+  EMAIL_API_KEY: z.string().default(""),
+  /** Verified sender address for the API providers. Defaults to MAIL_USER. */
+  MAIL_FROM_ADDRESS: z.string().default(""),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
 
   STORE_NAME: z.string().default("Valyrio Plus"),
