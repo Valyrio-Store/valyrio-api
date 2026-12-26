@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { passwordRule } from "../../../shared/http/validation-rules";
 
 const email = z.string().trim().toLowerCase().email().max(255);
-const password = z.string().min(8, "Password must be at least 8 characters").max(128);
+const password = passwordRule;
 
 export const registerSchema = z.object({
   firstName: z.string().trim().min(1).max(100),
