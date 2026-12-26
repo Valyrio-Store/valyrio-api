@@ -13,6 +13,7 @@ export interface CreateStaffInput {
   role: "admin" | "courier";
   email: string;
   password: string;
+  phone?: string;
   firstName: string;
   lastName: string;
 }
@@ -65,6 +66,7 @@ export class UserService {
       firstName: input.firstName,
       lastName: input.lastName,
       address: "",
+      phone: input.phone || null,
       ...(avatarUrl ? { avatarUrl } : {}),
     });
     return this.getProfile(account.id);

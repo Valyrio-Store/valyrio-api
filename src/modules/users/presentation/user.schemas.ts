@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordRule, phoneRule } from "../../../shared/http/validation-rules";
 import { paginationQuery } from "../../../shared/http/schemas";
 
 const email = z.string().trim().toLowerCase().email().max(255);
@@ -6,7 +7,7 @@ const email = z.string().trim().toLowerCase().email().max(255);
 export const updateProfileSchema = z
   .object({
     email,
-    phone: z.string().trim().max(30).nullable(),
+    phone: phoneRule.nullable(),
     firstName: z.string().trim().min(1).max(100),
     lastName: z.string().trim().min(1).max(100),
     address: z.string().trim().max(255),
@@ -18,7 +19,8 @@ export const updateProfileSchema = z
 export const createStaffSchema = z.object({
   role: z.enum(["admin", "courier"]),
   email,
-  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+  password: passwordRule,
+  phone: phoneRule.optional(),
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
 });

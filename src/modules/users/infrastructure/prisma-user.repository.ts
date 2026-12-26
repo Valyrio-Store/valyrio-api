@@ -95,6 +95,7 @@ export class PrismaUserRepository implements UserRepository {
         email: user.email,
         passwordHash: user.passwordHash,
         roleId: user.roleId,
+        phone: user.phone || null,
         status: DB_STATUS.active,
         profile: {
           create: {
