@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../src/modules/auth/application/auth.service";
 import { PasswordHasher, TokenService } from "../src/modules/auth/application/ports";
 import { ConflictError, UnauthorizedError, ValidationError } from "../src/shared/domain/errors";
@@ -112,6 +112,27 @@ describe("AuthService", () => {
       expect(user.passwordHash).toBe("hashed:newpassword1");
       expect(user.passwordChangedAt).toEqual(now);
       await expect(auth.resetPassword(token, "another-one-1")).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it("answers without waiting for the email, and survives a mailer that fails", async () => {
+      users.seed({ email: "ana@example.com", passwordHash: "x" });
+      const build = (sendResetLink: (to: string, token: string) => Promise<void>) =>
+        new AuthService(
+          users,
+          hasher,
+          tokens,
+          { verify: async () => ({ email: "g@example.com", firstName: "G" }) },
+          { sendResetLink },
+          { ensureCart: async (userId) => userId * 100 },
+          () => now,
+        );
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      await expect(build(() => new Promise<void>(() => undefined)).requestPasswordReset("ana@example.com")).resolves.toBeUndefined();
+      await expect(build(async () => { throw new Error("smtp blocked"); }).requestPasswordReset("ana@example.com")).resolves.toBeUndefined();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(errors).toHaveBeenCalledOnce();
+      errors.mockRestore();
     });
 
     it("rejects an expired token", async () => {

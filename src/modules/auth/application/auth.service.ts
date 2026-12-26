@@ -103,7 +103,11 @@ export class AuthService {
     const token = randomBytes(32).toString("hex");
     const expiresAt = new Date(this.now().getTime() + RESET_TOKEN_TTL_MS);
     await this.users.setResetToken(user.id, hashResetToken(token), expiresAt);
-    await this.mailer.sendResetLink(user.email, token);
+    // The mail goes out in the background: a slow or blocked SMTP host must not hang the request, and the
+    // response time must not reveal whether the address exists. A failure is logged, never shown to the caller.
+    void this.mailer.sendResetLink(user.email, token).catch((error: unknown) => {
+      console.error("[auth] could not send the password reset email:", error instanceof Error ? error.message : error);
+    });
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
