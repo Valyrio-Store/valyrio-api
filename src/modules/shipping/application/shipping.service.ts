@@ -6,8 +6,8 @@ export class ShippingService {
   constructor(private readonly zones: ShippingRepository) {}
 
   /** What the checkout offers: active zones only. */
-  listAvailable(): Promise<ShippingZone[]> {
-    return this.zones.list(false);
+  async listAvailable(): Promise<ShippingZone[]> {
+    return (await this.zones.list(false)).filter(isDeliverable);
   }
 
   listAll(): Promise<ShippingZone[]> {
@@ -46,6 +46,10 @@ export class ShippingService {
     const zone = await this.zones.findById(zoneId);
     if (!zone) throw new NotFoundError("Shipping zone");
     if (!zone.active) throw new BusinessRuleError(`We do not deliver to ${zone.name} right now`);
+    // Cargo Trans deliveries are not sold yet: there is no price table for them.
+    if (zone.carrier !== "local" || zone.priceNio === null) {
+      throw new BusinessRuleError(`We do not deliver to ${zone.name} yet`);
+    }
     return {
       zoneId: zone.id,
       zoneName: zone.name,
@@ -61,6 +65,9 @@ export class ShippingService {
     return zone;
   }
 }
+
+/** Zones the store delivers itself and has a price for. */
+const isDeliverable = (zone: ShippingZone): boolean => zone.carrier === "local" && zone.priceNio !== null;
 
 const isUniqueViolation = (error: unknown): boolean =>
   typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002";

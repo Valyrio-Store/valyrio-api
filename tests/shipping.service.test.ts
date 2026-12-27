@@ -26,8 +26,8 @@ describe("ShippingService.quote", () => {
     expect(await service.quote(1)).toMatchObject({ amountNio: 70, toBeArranged: false, zoneName: "Altamira" });
   });
 
-  it("adds nothing for Cargo Trans zones, which the customer pays on arrival", async () => {
-    expect(await service.quote(2)).toMatchObject({ amountNio: 0, toBeArranged: true, carrier: "cargo_trans" });
+  it("refuses Cargo Trans zones for now", async () => {
+    await expect(service.quote(2)).rejects.toThrow(/yet/);
   });
 
   it("refuses inactive and unknown zones", async () => {
@@ -36,6 +36,6 @@ describe("ShippingService.quote", () => {
   });
 
   it("lists only active zones to the checkout", async () => {
-    expect((await service.listAvailable()).map((z) => z.id)).toEqual([1, 2]);
+    expect((await service.listAvailable()).map((z) => z.id)).toEqual([1]);
   });
 });
