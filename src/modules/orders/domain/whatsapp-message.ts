@@ -1,4 +1,4 @@
-import { Delivery, OrderLine } from "./order";
+import { Delivery, OrderLine, OrderShipping } from "./order";
 
 const money = (amount: number, currency: string): string =>
   `${currency === "NIO" ? "C$" : currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -10,6 +10,13 @@ interface MessageInput {
   total: number;
   currency: string;
   delivery: Delivery;
+  shipping?: OrderShipping;
+}
+
+function shippingLine(shipping: OrderShipping): string {
+  const zone = shipping.zone ? ` (${shipping.zone})` : "";
+  if (shipping.toBeArranged) return `Envío${zone}: por Cargo Trans, se paga al recibir`;
+  return `Envío${zone}: ${money(shipping.amountNio, "NIO")}`;
 }
 
 /** The text the customer sends to the store on WhatsApp to arrange payment. */
@@ -23,6 +30,7 @@ export function buildWhatsAppMessage(input: MessageInput): string {
     "",
     ...lines,
     "",
+    ...(input.shipping ? [shippingLine(input.shipping)] : []),
     `Total: ${money(input.total, input.currency)}`,
     ...(input.delivery.address ? [`Entrega: ${input.delivery.address}`] : []),
     ...(input.delivery.phone ? [`Teléfono: ${input.delivery.phone}`] : []),

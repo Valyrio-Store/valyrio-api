@@ -9,6 +9,8 @@ export const deliverySchema = z.object({
   address: z.string().trim().min(5, "Enter the delivery address").max(300),
   phone: z.string().trim().min(8, "Enter a phone number").max(30),
   notes: z.string().trim().max(500).optional(),
+  /** Delivery zone (`GET /shipping-zones`). The fee is set by the store, never by the request. */
+  zoneId: idParam,
 });
 
 export const placeOrderSchema = z.object({

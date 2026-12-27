@@ -8,7 +8,7 @@ import {
   OrdersController,
 } from "@paypal/paypal-server-sdk";
 import { ExternalServiceError } from "../../../shared/domain/errors";
-import { CapturedPayment, GatewayItem, GatewayOrder } from "../domain/payment";
+import { CapturedPayment, GatewayItem, GatewayOrder, GatewayShipping } from "../domain/payment";
 import { PaymentGateway } from "../domain/payment-gateway";
 
 interface PayPalConfig {
@@ -36,8 +36,9 @@ export class PayPalPaymentGateway implements PaymentGateway {
     this.orders = new OrdersController(client);
   }
 
-  async createOrder(items: GatewayItem[]): Promise<GatewayOrder> {
-    const total = items.reduce((sum, item) => sum + item.unitAmountUsd * item.quantity, 0);
+  async createOrder(items: GatewayItem[], shipping: GatewayShipping): Promise<GatewayOrder> {
+    const itemTotal = items.reduce((sum, item) => sum + item.unitAmountUsd * item.quantity, 0);
+    const total = itemTotal + shipping.amountUsd;
     try {
       const { result } = await this.orders.createOrder({
         body: {
@@ -47,7 +48,10 @@ export class PayPalPaymentGateway implements PaymentGateway {
               amount: {
                 currencyCode: "USD",
                 value: money(total),
-                breakdown: { itemTotal: { currencyCode: "USD", value: money(total) } },
+                breakdown: {
+                  itemTotal: { currencyCode: "USD", value: money(itemTotal) },
+                  shipping: { currencyCode: "USD", value: money(shipping.amountUsd) },
+                },
               },
               items: items.map((item) => ({
                 name: item.name,

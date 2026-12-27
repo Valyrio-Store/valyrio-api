@@ -17,6 +17,9 @@ export interface PaymentLine {
 export interface PaymentSnapshot {
   lines: PaymentLine[];
   delivery: Delivery;
+  /** Absent in payments created before delivery zones existed. */
+  shipping?: { zoneId: number; zoneName: string; carrier: string; amountNio: number; amountUsd: number };
+  /** Items plus delivery. */
   totalNio: number;
 }
 
@@ -29,6 +32,11 @@ export interface PaymentRecord {
   amountUsd: number;
   exchangeRate: number;
   snapshot: PaymentSnapshot;
+}
+
+/** Delivery fee sent to PayPal next to the items. */
+export interface GatewayShipping {
+  amountUsd: number;
 }
 
 export interface GatewayItem {

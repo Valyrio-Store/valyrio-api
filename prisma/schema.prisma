@@ -80,15 +80,15 @@ model Profile {
 }
 
 model Cart {
-  id     Int        @id @default(autoincrement()) @map("carrito_pk")
-  userId Int?       @unique @map("usuario_fk")
-  total  Decimal    @default(0)
+  id             Int        @id @default(autoincrement()) @map("carrito_pk")
+  userId         Int?       @unique @map("usuario_fk")
+  total          Decimal    @default(0)
   /// Last time the cart changed. Carts idle for days get one reminder email.
-  lastActivityAt DateTime  @default(now()) @map("ultimaActividad")
+  lastActivityAt DateTime   @default(now()) @map("ultimaActividad")
   /// Set when the abandoned-cart reminder was sent. Cleared by the next change.
-  reminderSentAt DateTime? @map("recordatorioEnviado")
-  user   User?      @relation(fields: [userId], references: [id])
-  items  CartItem[]
+  reminderSentAt DateTime?  @map("recordatorioEnviado")
+  user           User?      @relation(fields: [userId], references: [id])
+  items          CartItem[]
 
   @@index([reminderSentAt, lastActivityAt])
   @@map("CARRITO")
@@ -108,34 +108,42 @@ model CartItem {
 }
 
 model Order {
-  id              Int           @id @default(autoincrement()) @map("orden_pk")
+  id               Int           @id @default(autoincrement()) @map("orden_pk")
   /// Set for PayPal orders only; WhatsApp orders have none.
-  paypalOrderId   String?       @unique @map("orderId")
-  userId          Int           @map("usuario_fk")
-  status          OrderStatus
-  paymentMethod   PaymentMethod
+  paypalOrderId    String?       @unique @map("orderId")
+  userId           Int           @map("usuario_fk")
+  status           OrderStatus
+  paymentMethod    PaymentMethod
   /// Amount charged, in `currency` (NIO for WhatsApp, USD for PayPal).
-  total           Decimal       @db.Decimal(12, 2)
-  currency        String        @map("moneda")
+  total            Decimal       @db.Decimal(12, 2)
+  currency         String        @map("moneda")
   /// NIO per USD used for PayPal orders.
-  exchangeRate    Decimal?      @db.Decimal(12, 4)
+  exchangeRate     Decimal?      @db.Decimal(12, 4)
   /// Order total in córdobas (the catalog currency). Reports add this column up.
-  totalNio        Decimal       @db.Decimal(12, 2)
-  deliveryAddress String?
-  contactPhone    String?
-  notes           String?
-  payerEmail      String?
-  payerName       String?
-  paidAt          DateTime?
+  totalNio         Decimal       @db.Decimal(12, 2)
+  deliveryAddress  String?
+  contactPhone     String?
+  notes            String?
+  payerEmail       String?
+  payerName        String?
+  paidAt           DateTime?
   /// The courier (role 3) who delivers the order. Set by an admin.
-  courierId       Int?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @default(now()) @updatedAt
-  user            User          @relation("OrderCustomer", fields: [userId], references: [id])
-  courier         User?         @relation("OrderCourier", fields: [courierId], references: [id], onDelete: SetNull)
-  items           OrderItem[]
-  events          OrderEvent[]
-  invoice         Invoice?
+  courierId        Int?
+  /// Delivery fee in córdobas, already included in `total` and `totalNio`.
+  shippingNio      Decimal       @default(0) @db.Decimal(12, 2)
+  shippingZoneId   Int?
+  /// Name of the zone when the order was placed, so renaming a zone does not rewrite history.
+  shippingZoneName String?
+  /// `local` (the store delivers) or `cargo_trans`.
+  shippingCarrier  String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @default(now()) @updatedAt
+  user             User          @relation("OrderCustomer", fields: [userId], references: [id])
+  courier          User?         @relation("OrderCourier", fields: [courierId], references: [id], onDelete: SetNull)
+  shippingZone     ShippingZone? @relation(fields: [shippingZoneId], references: [id], onDelete: SetNull)
+  items            OrderItem[]
+  events           OrderEvent[]
+  invoice          Invoice?
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
@@ -332,4 +340,24 @@ model EmailSettings {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   @@map("email_settings")
+}
+
+/// Where the store delivers and how much it charges. Editable by an admin.
+model ShippingZone {
+  id        Int      @id @default(autoincrement())
+  /// Heading the zones are listed under, e.g. "Distrito I – Zona central y sureste".
+  group     String
+  name      String
+  /// `local` (the store delivers) or `cargo_trans` (other departments).
+  carrier   String   @default("local")
+  /// Córdobas. Null means the price is agreed with the carrier and is not added to the order.
+  priceNio  Decimal? @db.Decimal(10, 2)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  orders    Order[]
+
+  @@unique([group, name])
+  @@map("ZONAS_ENVIO")
 }

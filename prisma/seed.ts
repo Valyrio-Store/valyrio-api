@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import zoneData from "./data/shipping-zones.json";
 
 const prisma = new PrismaClient();
 
@@ -15,6 +16,25 @@ async function seedRoles(): Promise<void> {
     await prisma.role.upsert({ where: { id: role.id }, update: {}, create: role });
   }
   console.log("Roles seeded");
+}
+
+/**
+ * Delivery zones and prices from the store's price list. Existing zones are never
+ * touched, so prices an admin edited survive every deploy (the seed runs on each start).
+ */
+async function seedShippingZones(): Promise<void> {
+  let sortOrder = 0;
+  const rows = zoneData.flatMap((group) =>
+    group.zones.map((zone) => ({
+      group: group.group,
+      name: zone.name,
+      carrier: group.carrier,
+      priceNio: zone.priceNio,
+      sortOrder: sortOrder++,
+    })),
+  );
+  const { count } = await prisma.shippingZone.createMany({ data: rows, skipDuplicates: true });
+  console.log(`Shipping zones: ${count} added, ${rows.length - count} already there`);
 }
 
 /**
@@ -47,6 +67,7 @@ async function seedFirstAdmin(): Promise<void> {
 }
 
 seedRoles()
+  .then(seedShippingZones)
   .then(seedFirstAdmin)
   .catch((error) => {
     console.error("Seed failed:", error);
