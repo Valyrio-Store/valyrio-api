@@ -1,12 +1,13 @@
 import { FileStorage, UploadedFile } from "../../../shared/application/file-storage";
 import { AuthUser, isAdmin } from "../../../shared/domain/auth-user";
 import { ForbiddenError, NotFoundError, ValidationError } from "../../../shared/domain/errors";
-import { InventorySummary, MAX_PRODUCT_IMAGES, Product, ProductStatus, SizeInput } from "../domain/product";
+import { InventorySummary, MAX_PRODUCT_IMAGES, Product, ProductCategory, ProductStatus, SizeInput } from "../domain/product";
 import { ProductRepository } from "../domain/product.repository";
 
 export interface ProductInput {
   name: string;
   description: string;
+  category?: ProductCategory;
   price: number;
   manufacturingCost?: number;
   archived?: boolean;
@@ -53,6 +54,7 @@ export class ProductService {
       {
         name: input.name,
         description: input.description,
+        category: input.category ?? "joyeria",
         price: input.price,
         manufacturingCost: input.manufacturingCost ?? 0,
         archived: input.archived ?? false,
@@ -75,6 +77,7 @@ export class ProductService {
     return this.products.update(id, {
       name: input.name,
       description: input.description,
+      category: input.category ?? current.category,
       price: input.price,
       manufacturingCost: input.manufacturingCost ?? current.manufacturingCost,
       archived: input.archived ?? current.status === "archived",

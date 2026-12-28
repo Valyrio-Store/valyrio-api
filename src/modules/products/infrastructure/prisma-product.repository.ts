@@ -3,6 +3,7 @@ import {
   deriveProductStatus,
   InventorySummary,
   Product,
+  ProductCategory,
   ProductData,
   SizeInput,
 } from "../domain/product";
@@ -21,6 +22,7 @@ const toProduct = (record: ProductRecord): Product => ({
   id: record.id,
   name: record.name,
   description: record.description,
+  category: record.category as ProductCategory,
   price: record.price.toNumber(),
   manufacturingCost: record.manufacturingCost.toNumber(),
   status: toProductStatus(record.status),
@@ -51,6 +53,7 @@ export class PrismaProductRepository implements ProductRepository {
       data: {
         name: data.name,
         description: data.description,
+        category: data.category,
         price: data.price,
         manufacturingCost: data.manufacturingCost,
         status: DB_STATUS[deriveProductStatus(data.sizes.map((size) => size.stock), data.archived)],
@@ -70,6 +73,7 @@ export class PrismaProductRepository implements ProductRepository {
         data: {
           name: data.name,
           description: data.description,
+          category: data.category,
           price: data.price,
           manufacturingCost: data.manufacturingCost,
         },

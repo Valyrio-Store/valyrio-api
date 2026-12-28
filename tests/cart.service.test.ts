@@ -10,6 +10,7 @@ const ring: Product = {
   id: 1,
   name: "Ring",
   description: "Silver 925",
+  category: "joyeria",
   price: 100,
   manufacturingCost: 40,
   status: "available",
