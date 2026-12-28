@@ -11,10 +11,14 @@ export interface ProductSize {
   stock: number;
 }
 
+export const PRODUCT_CATEGORIES = ["lentes", "joyeria", "relojes", "perfumes", "billeteras", "camisetas"] as const;
+export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
+
 export interface Product {
   id: number;
   name: string;
   description: string;
+  category: ProductCategory;
   price: number;
   manufacturingCost: number;
   status: ProductStatus;
@@ -31,6 +35,7 @@ export interface SizeInput {
 export interface ProductData {
   name: string;
   description: string;
+  category: ProductCategory;
   price: number;
   manufacturingCost: number;
   archived: boolean;

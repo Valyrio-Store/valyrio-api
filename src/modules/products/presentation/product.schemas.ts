@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { jsonField } from "../../../shared/http/schemas";
+import { PRODUCT_CATEGORIES } from "../domain/product";
 
 /** Multipart fields arrive as strings: "false" must not become true. */
 const booleanField = z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]);
@@ -12,6 +13,8 @@ const sizeSchema = z.object({
 const productFields = {
   name: z.string().trim().min(1).max(150),
   description: z.string().trim().min(1).max(2000),
+  /** Where the store lists it. Omitted: `joyeria` on create, unchanged on update. */
+  category: z.enum(PRODUCT_CATEGORIES).optional(),
   price: z.coerce.number().positive(),
   manufacturingCost: z.coerce.number().min(0).optional(),
   archived: booleanField.optional(),
