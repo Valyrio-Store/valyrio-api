@@ -11,7 +11,7 @@ export class OrderController {
   constructor(private readonly orders: OrderService) {}
 
   place = async (req: Request, res: Response) => {
-    const { order, whatsappUrl } = await this.orders.placeWhatsAppOrder(currentUser(req).id, req.body.delivery);
+    const { order, whatsappUrl } = await this.orders.placeWhatsAppOrder(currentUser(req).id, req.body.delivery, req.body.dedication);
     res.status(201).location(`${req.baseUrl}/orders/${order.id}`).json({ data: { order, whatsappUrl } });
   };
 

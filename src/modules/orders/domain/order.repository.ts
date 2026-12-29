@@ -13,6 +13,8 @@ export interface OrderFilter {
   from?: Date;
   /** Exclusive end. */
   until?: Date;
+  /** Only orders with (true) or without (false) a dedication card. */
+  dedication?: boolean;
 }
 
 export interface DraftLine {
@@ -36,6 +38,8 @@ export interface OrderDraft {
   delivery: Delivery;
   /** Zone and fee in córdobas, already part of `total`. */
   shipping: { zoneId: number | null; zoneName: string | null; carrier: string | null; amountNio: number };
+  /** Card text and fee in córdobas, already part of `total`. Null when there is none. */
+  dedication: { message: string; amountNio: number } | null;
   payer?: { email: string | null; name: string | null };
   /** Makes placing idempotent: the same PayPal order never creates two orders. */
   paypalOrderId?: string;

@@ -19,7 +19,9 @@ export interface PaymentSnapshot {
   delivery: Delivery;
   /** Absent in payments created before delivery zones existed. */
   shipping?: { zoneId: number; zoneName: string; carrier: string; amountNio: number; amountUsd: number };
-  /** Items plus delivery. */
+  /** Dedication card; absent when the customer did not add one. */
+  dedication?: { message: string; amountNio: number; amountUsd: number };
+  /** Items, delivery and dedication. */
   totalNio: number;
 }
 
@@ -36,6 +38,11 @@ export interface PaymentRecord {
 
 /** Delivery fee sent to PayPal next to the items. */
 export interface GatewayShipping {
+  amountUsd: number;
+}
+
+/** Dedication fee sent to PayPal as handling. */
+export interface GatewayHandling {
   amountUsd: number;
 }
 

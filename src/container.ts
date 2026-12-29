@@ -22,6 +22,10 @@ import { PrismaInvoiceRepository } from "./modules/invoices/infrastructure/prism
 import { InvoiceController } from "./modules/invoices/presentation/invoice.controller";
 import { createInvoiceRoutes } from "./modules/invoices/presentation/invoice.routes";
 
+import { SettingsService } from "./modules/settings/application/settings.service";
+import { PrismaSettingsRepository } from "./modules/settings/infrastructure/prisma-settings.repository";
+import { SettingsController } from "./modules/settings/presentation/settings.controller";
+import { createSettingsRoutes } from "./modules/settings/presentation/settings.routes";
 import { ShippingService } from "./modules/shipping/application/shipping.service";
 import { PrismaShippingRepository } from "./modules/shipping/infrastructure/prisma-shipping.repository";
 import { ShippingController } from "./modules/shipping/presentation/shipping.controller";
@@ -127,7 +131,8 @@ export function buildRouters(): Router[] {
   const cartService = new CartService(cartRepository, productRepository, notifier);
   const orderRepository = new PrismaOrderRepository(prisma);
   const shippingService = new ShippingService(new PrismaShippingRepository(prisma));
-  const planner = new CheckoutPlanner(cartRepository, productRepository, shippingService);
+  const settingsService = new SettingsService(new PrismaSettingsRepository(prisma), env.DEDICATION_FEE_NIO);
+  const planner = new CheckoutPlanner(cartRepository, productRepository, shippingService, settingsService);
 
   const authService = new AuthService(
     userRepository,
@@ -182,6 +187,7 @@ export function buildRouters(): Router[] {
     ),
     createCartRoutes(new CartController(cartService), authenticate),
     createShippingRoutes(new ShippingController(shippingService), authenticate),
+    createSettingsRoutes(new SettingsController(settingsService), authenticate),
     createPaymentRoutes(new PaymentController(paypalCheckout), authenticate),
     createOrderRoutes(new OrderController(orderService), authenticate),
     createInvoiceRoutes(new InvoiceController(new InvoiceService(new PrismaInvoiceRepository(prisma))), authenticate),

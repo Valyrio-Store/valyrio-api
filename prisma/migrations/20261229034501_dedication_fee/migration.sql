@@ -1,0 +1,12 @@
+-- AlterTable
+ALTER TABLE "ORDENES" ADD COLUMN     "dedicationMessage" TEXT,
+ADD COLUMN     "dedicationNio" DECIMAL(10,2) NOT NULL DEFAULT 0;
+
+-- CreateTable
+CREATE TABLE "AJUSTES_TIENDA" (
+    "key" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AJUSTES_TIENDA_pkey" PRIMARY KEY ("key")
+);

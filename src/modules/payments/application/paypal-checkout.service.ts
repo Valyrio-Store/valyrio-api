@@ -29,8 +29,8 @@ export class PayPalCheckoutService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async createPayment(userId: number, { zoneId, ...delivery }: CheckoutDelivery): Promise<GatewayOrder> {
-    const plan = await this.planner.plan(userId, zoneId);
+  async createPayment(userId: number, { zoneId, ...delivery }: CheckoutDelivery, dedication?: string): Promise<GatewayOrder> {
+    const plan = await this.planner.plan(userId, zoneId, dedication);
 
     // PayPal needs each unit price in whole cents, and the sum of the items must equal the total.
     const lines: PaymentLine[] = plan.lines.map((line) => {
@@ -48,7 +48,8 @@ export class PayPalCheckoutService {
       };
     });
     const shippingUsd = round2(plan.shipping.amountNio / this.exchangeRate);
-    const amountUsd = round2(lines.reduce((sum, line) => sum + line.subtotalUsd, 0) + shippingUsd);
+    const dedicationUsd = round2((plan.dedication?.amountNio ?? 0) / this.exchangeRate);
+    const amountUsd = round2(lines.reduce((sum, line) => sum + line.subtotalUsd, 0) + shippingUsd + dedicationUsd);
     if (amountUsd <= 0) throw new BusinessRuleError("The order total is too low to charge");
 
     const order = await this.gateway.createOrder(
@@ -60,6 +61,7 @@ export class PayPalCheckoutService {
         unitAmountUsd: lines[index].unitPriceUsd,
       })),
       { amountUsd: shippingUsd },
+      { amountUsd: dedicationUsd },
     );
 
     const snapshot: PaymentSnapshot = {
@@ -72,6 +74,7 @@ export class PayPalCheckoutService {
         amountNio: plan.shipping.amountNio,
         amountUsd: shippingUsd,
       },
+      ...(plan.dedication ? { dedication: { ...plan.dedication, amountUsd: dedicationUsd } } : {}),
       totalNio: plan.totalNio,
     };
     await this.payments.create({
@@ -119,6 +122,7 @@ export class PayPalCheckoutService {
         carrier: payment.snapshot.shipping?.carrier ?? null,
         amountNio: payment.snapshot.shipping?.amountNio ?? 0,
       },
+      dedication: payment.snapshot.dedication ? { message: payment.snapshot.dedication.message, amountNio: payment.snapshot.dedication.amountNio } : null,
       payer: { email: captured.payerEmail, name: captured.payerName },
       paypalOrderId,
       paidAt: this.now(),

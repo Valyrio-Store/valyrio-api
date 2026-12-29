@@ -2,6 +2,7 @@ import { BusinessRuleError, NotFoundError } from "../../../shared/domain/errors"
 import { round2 } from "../../../shared/domain/money";
 import { CartRepository } from "../../cart/domain/cart.repository";
 import { isPurchasable } from "../../products/domain/product";
+import { SettingsService } from "../../settings/application/settings.service";
 import { ShippingService } from "../../shipping/application/shipping.service";
 import { ShippingQuote } from "../../shipping/domain/shipping-zone";
 import { ProductRepository } from "../../products/domain/product.repository";
@@ -22,7 +23,9 @@ export interface CheckoutPlan {
   lines: PlannedLine[];
   /** Delivery fee of the chosen zone. */
   shipping: ShippingQuote;
-  /** Items plus delivery, in córdobas. */
+  /** Dedication card text and the fee for it; null when the customer did not ask for one. */
+  dedication: { message: string; amountNio: number } | null;
+  /** Items, delivery and dedication, in córdobas. */
   totalNio: number;
 }
 
@@ -36,9 +39,10 @@ export class CheckoutPlanner {
     private readonly carts: CartRepository,
     private readonly products: ProductRepository,
     private readonly shipping: ShippingService,
+    private readonly settings: SettingsService,
   ) {}
 
-  async plan(userId: number, shippingZoneId: number): Promise<CheckoutPlan> {
+  async plan(userId: number, shippingZoneId: number, dedicationMessage?: string): Promise<CheckoutPlan> {
     const cart = await this.carts.findByUser(userId);
     if (!cart || cart.items.length === 0) throw new BusinessRuleError("The cart is empty");
 
@@ -67,6 +71,8 @@ export class CheckoutPlanner {
       });
     }
     const itemsNio = lines.reduce((sum, line) => sum + line.subtotal, 0);
-    return { lines, shipping, totalNio: round2(itemsNio + shipping.amountNio) };
+    // The fee is read here, never taken from the request.
+    const dedication = dedicationMessage ? { message: dedicationMessage, amountNio: await this.settings.dedicationFeeNio() } : null;
+    return { lines, shipping, dedication, totalNio: round2(itemsNio + shipping.amountNio + (dedication?.amountNio ?? 0)) };
   }
 }
