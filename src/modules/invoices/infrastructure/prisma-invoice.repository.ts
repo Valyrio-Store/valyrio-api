@@ -3,7 +3,7 @@ import { Invoice } from "../domain/invoice";
 import { InvoiceRepository } from "../domain/invoice.repository";
 
 const invoiceInclude = {
-  order: { select: { userId: true, currency: true } },
+  order: { select: { userId: true, currency: true, shippingNio: true, shippingZoneName: true, dedicationMessage: true, dedicationNio: true } },
   items: {
     orderBy: { id: "asc" },
     include: {
@@ -32,6 +32,8 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
   paymentMethod: record.paymentMethod,
   total: record.total.toNumber(),
   currency: record.order.currency,
+  shipping: { zone: record.order.shippingZoneName, amount: record.order.shippingNio.toNumber() },
+  dedication: record.order.dedicationMessage ? { message: record.order.dedicationMessage, amount: record.order.dedicationNio.toNumber() } : null,
   items: record.items.map(({ id, orderItem }) => ({
     id,
     orderItemId: orderItem.id,
