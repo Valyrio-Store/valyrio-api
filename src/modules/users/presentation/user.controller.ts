@@ -31,6 +31,10 @@ export class UserController {
     res.status(201).location(`${req.baseUrl}/users/${staff.id}`).json({ data: staff });
   };
 
+  updateRole = async (req: Request, res: Response) => {
+    res.json({ data: await this.users.updateRole(currentUser(req), Number(req.params.userId), req.body.role) });
+  };
+
   updateStatus = async (req: Request, res: Response) => {
     res.json({ data: await this.users.updateStatus(currentUser(req), Number(req.params.userId), req.body.status) });
   };

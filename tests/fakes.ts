@@ -68,4 +68,10 @@ export class InMemoryUserRepository implements UserRepository {
   async updateStatus(_id: number, _status: UserStatus): Promise<UserProfile> {
     throw new Error("not used");
   }
+  async updateRole(_id: number, _roleId: number): Promise<UserProfile> {
+    throw new Error("not used");
+  }
+  async countOpenDeliveries(): Promise<number> {
+    return 0;
+  }
 }

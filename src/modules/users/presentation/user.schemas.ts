@@ -29,6 +29,10 @@ export const updateStatusSchema = z.object({
   status: z.enum(["active", "inactive"]),
 });
 
+export const updateRoleSchema = z.object({
+  role: z.enum(["admin", "customer", "courier"]),
+});
+
 export const listUsersQuerySchema = z.object({
   ...paginationQuery,
   status: z.enum(["active", "inactive"]).optional(),
