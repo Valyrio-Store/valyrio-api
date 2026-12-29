@@ -14,3 +14,11 @@ describe("product category", () => {
     expect(() => createProductSchema.parse({ ...base, category: "autos" })).toThrow();
   });
 });
+
+describe("product featured flag", () => {
+  it("is optional and accepts multipart booleans", () => {
+    expect(createProductSchema.parse(base).featured).toBeUndefined();
+    expect(createProductSchema.parse({ ...base, featured: "true" }).featured).toBe(true);
+    expect(updateProductSchema.parse({ ...base, featured: "false" }).featured).toBe(false);
+  });
+});

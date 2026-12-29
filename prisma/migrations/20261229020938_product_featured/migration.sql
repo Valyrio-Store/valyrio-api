@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "PRODUCTOS" ADD COLUMN     "featured" BOOLEAN NOT NULL DEFAULT false;
