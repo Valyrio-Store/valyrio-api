@@ -1,4 +1,4 @@
-import { Delivery, OrderLine, OrderShipping } from "./order";
+import { Delivery, OrderDedication, OrderLine, OrderShipping } from "./order";
 
 const money = (amount: number, currency: string): string =>
   `${currency === "NIO" ? "C$" : currency} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -11,6 +11,7 @@ interface MessageInput {
   currency: string;
   delivery: Delivery;
   shipping?: OrderShipping;
+  dedication?: OrderDedication;
 }
 
 function shippingLine(shipping: OrderShipping): string {
@@ -31,6 +32,7 @@ export function buildWhatsAppMessage(input: MessageInput): string {
     ...lines,
     "",
     ...(input.shipping ? [shippingLine(input.shipping)] : []),
+    ...(input.dedication ? [`Dedicatoria (${money(input.dedication.amountNio, "NIO")}): ${input.dedication.message}`] : []),
     `Total: ${money(input.total, input.currency)}`,
     ...(input.delivery.address ? [`Entrega: ${input.delivery.address}`] : []),
     ...(input.delivery.phone ? [`Teléfono: ${input.delivery.phone}`] : []),

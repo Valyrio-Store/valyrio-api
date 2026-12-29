@@ -13,10 +13,14 @@ export const deliverySchema = z.object({
   zoneId: idParam,
 });
 
+/** Text for the gift card. Adding one charges the store's dedication fee, which the server sets. */
+export const dedicationSchema = z.string().trim().min(1).max(160).optional();
+
 export const placeOrderSchema = z.object({
   /** Pay through WhatsApp: the order is created and sent to the store. PayPal has its own endpoints. */
   paymentMethod: z.literal("whatsapp"),
   delivery: deliverySchema,
+  dedication: dedicationSchema,
 });
 
 const filters = {
@@ -24,6 +28,7 @@ const filters = {
   paymentMethod: paymentMethod.optional(),
   from: dateString.optional(),
   to: dateString.optional(),
+  dedication: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
 };
 
 export const listOrdersQuerySchema = z

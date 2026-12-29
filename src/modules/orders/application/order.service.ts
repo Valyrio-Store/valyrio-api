@@ -24,6 +24,8 @@ export interface ListOrdersQuery {
   from?: string;
   /** `YYYY-MM-DD`, inclusive. */
   to?: string;
+  /** Only orders with (true) or without (false) a dedication card. */
+  dedication?: boolean;
 }
 
 export interface PlacedWhatsAppOrder {
@@ -51,8 +53,8 @@ export class OrderService {
    * The customer then sends it to the store on WhatsApp and an admin confirms
    * the payment, which issues the invoice.
    */
-  async placeWhatsAppOrder(userId: number, { zoneId, ...delivery }: CheckoutDelivery): Promise<PlacedWhatsAppOrder> {
-    const plan = await this.planner.plan(userId, zoneId);
+  async placeWhatsAppOrder(userId: number, { zoneId, ...delivery }: CheckoutDelivery, dedication?: string): Promise<PlacedWhatsAppOrder> {
+    const plan = await this.planner.plan(userId, zoneId, dedication);
 
     const order = await this.orders.place({
       userId,
@@ -72,6 +74,7 @@ export class OrderService {
       })),
       delivery,
       shipping: { zoneId: plan.shipping.zoneId, zoneName: plan.shipping.zoneName, carrier: plan.shipping.carrier, amountNio: plan.shipping.amountNio },
+      dedication: plan.dedication,
       stockPolicy: "strict",
       note: "Order placed. Waiting for payment confirmation on WhatsApp",
     });
@@ -84,6 +87,7 @@ export class OrderService {
       currency: order.currency,
       delivery,
       shipping: order.shipping,
+      dedication: order.dedication ?? undefined,
     });
     const whatsappUrl = buildWhatsAppUrl(this.config.whatsappNumber, message);
     void this.notifier.orderPlaced(order, whatsappUrl);
@@ -195,6 +199,7 @@ export class OrderService {
       userId: query.userId,
       status: query.status,
       paymentMethod: query.paymentMethod,
+      dedication: query.dedication,
       from: query.from ? parseLocalDate(query.from, timeZone) : undefined,
       until: query.to ? addDays(parseLocalDate(query.to, timeZone), 1) : undefined,
     };

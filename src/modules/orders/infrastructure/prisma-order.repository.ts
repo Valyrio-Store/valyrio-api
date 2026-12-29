@@ -60,6 +60,7 @@ const toOrder = (record: OrderRecord): Order => ({
     amountNio: record.shippingNio.toNumber(),
     toBeArranged: record.shippingCarrier === "cargo_trans",
   },
+  dedication: record.dedicationMessage ? { message: record.dedicationMessage, amountNio: record.dedicationNio.toNumber() } : null,
   payerEmail: record.payerEmail,
   payerName: record.payerName,
   paidAt: record.paidAt,
@@ -107,6 +108,7 @@ const toListItem = (record: Prisma.OrderGetPayload<{ include: typeof listInclude
   customer: { id: record.user.id, name: displayName(record.user), email: record.user.email },
   courier: toCourier(record.courier),
   deliveryAddress: record.deliveryAddress,
+  hasDedication: record.dedicationMessage !== null,
   invoiceId: record.invoice?.id ?? null,
   createdAt: record.createdAt,
 });
@@ -116,6 +118,7 @@ const toWhere = (filter: OrderFilter): Prisma.OrderWhereInput => ({
   courierId: filter.courierId,
   status: filter.statuses ? { in: filter.statuses } : filter.status,
   paymentMethod: filter.paymentMethod,
+  ...(filter.dedication === undefined ? {} : { dedicationMessage: filter.dedication ? { not: null } : null }),
   ...(filter.from || filter.until ? { createdAt: { gte: filter.from, lt: filter.until } } : {}),
 });
 
@@ -143,6 +146,8 @@ export class PrismaOrderRepository implements OrderRepository {
           contactPhone: draft.delivery.phone,
           notes: draft.delivery.notes,
           shippingNio: draft.shipping.amountNio,
+          dedicationMessage: draft.dedication?.message ?? null,
+          dedicationNio: draft.dedication?.amountNio ?? 0,
           shippingZoneId: draft.shipping.zoneId,
           shippingZoneName: draft.shipping.zoneName,
           shippingCarrier: draft.shipping.carrier,

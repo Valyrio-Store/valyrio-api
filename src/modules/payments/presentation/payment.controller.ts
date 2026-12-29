@@ -6,7 +6,7 @@ export class PaymentController {
   constructor(private readonly checkout: PayPalCheckoutService) {}
 
   create = async (req: Request, res: Response) => {
-    const order = await this.checkout.createPayment(currentUser(req).id, req.body.delivery);
+    const order = await this.checkout.createPayment(currentUser(req).id, req.body.delivery, req.body.dedication);
     res.status(201).json({ data: order });
   };
 

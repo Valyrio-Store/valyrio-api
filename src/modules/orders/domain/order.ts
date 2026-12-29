@@ -41,6 +41,13 @@ export interface OrderShipping {
   toBeArranged: boolean;
 }
 
+/** Gift card written by hand, with the fee charged for it. */
+export interface OrderDedication {
+  message: string;
+  /** Córdobas, already included in the order total. */
+  amountNio: number;
+}
+
 export interface OrderCustomer {
   id: number;
   name: string;
@@ -85,6 +92,8 @@ export interface Order {
   exchangeRate: number | null;
   delivery: Delivery;
   shipping: OrderShipping;
+  /** Null when the order has no dedication card. */
+  dedication: OrderDedication | null;
   payerEmail: string | null;
   payerName: string | null;
   paidAt: Date | null;
@@ -114,6 +123,8 @@ export interface OrderListItem {
   courier: OrderCourier | null;
   /** Where to deliver it. Couriers work from this list. */
   deliveryAddress: string | null;
+  /** The order carries a dedication card to write by hand. */
+  hasDedication: boolean;
   invoiceId: number | null;
   createdAt: Date;
 }
