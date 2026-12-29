@@ -24,6 +24,10 @@ export interface Invoice {
   total: number;
   /** Currency of every amount on the invoice: NIO or USD. */
   currency: string;
+  /** Shipping charged on the order (0 when free or none). */
+  shipping: { zone: string | null; amount: number };
+  /** Hand-written dedication added to the order, if any. */
+  dedication: { message: string; amount: number } | null;
   items: InvoiceLine[];
 }
 
