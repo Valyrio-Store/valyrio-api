@@ -7,6 +7,8 @@ import { Role } from "../../../shared/domain/roles";
 import { ProfileChanges, UserFilter, UserProfile, UserStatus, UserSummary } from "../domain/user";
 import { UserRepository } from "../domain/user.repository";
 
+const ROLE_IDS = { admin: Role.ADMIN, customer: Role.CUSTOMER, courier: Role.COURIER } as const;
+
 export type UpdateProfileInput = Omit<ProfileChanges, "avatarUrl">;
 
 export interface CreateStaffInput {
@@ -70,6 +72,22 @@ export class UserService {
       ...(avatarUrl ? { avatarUrl } : {}),
     });
     return this.getProfile(account.id);
+  }
+
+  /**
+   * Promotes or reassigns an account (customer, courier or admin), e.g. a person who signed in
+   * with Google and now needs to be an admin. The role is read from the database on every
+   * request, so it applies right away.
+   */
+  async updateRole(requester: AuthUser, userId: number, role: "admin" | "customer" | "courier"): Promise<UserProfile> {
+    if (requester.id === userId) throw new ForbiddenError("You cannot change your own role");
+    const profile = await this.getProfile(userId);
+    const roleId = ROLE_IDS[role];
+    if (profile.roleId === roleId) return profile;
+    if (profile.roleId === Role.COURIER && (await this.users.countOpenDeliveries(userId)) > 0) {
+      throw new ConflictError("This courier still has orders to deliver. Reassign them first");
+    }
+    return this.users.updateRole(userId, roleId);
   }
 
   async updateStatus(requester: AuthUser, userId: number, status: UserStatus): Promise<UserProfile> {
