@@ -8,6 +8,7 @@ export interface ProductInput {
   name: string;
   description: string;
   category?: ProductCategory;
+  featured?: boolean;
   price: number;
   manufacturingCost?: number;
   archived?: boolean;
@@ -55,6 +56,7 @@ export class ProductService {
         name: input.name,
         description: input.description,
         category: input.category ?? "joyeria",
+        featured: input.featured ?? false,
         price: input.price,
         manufacturingCost: input.manufacturingCost ?? 0,
         archived: input.archived ?? false,
@@ -78,6 +80,7 @@ export class ProductService {
       name: input.name,
       description: input.description,
       category: input.category ?? current.category,
+      featured: input.featured ?? current.featured,
       price: input.price,
       manufacturingCost: input.manufacturingCost ?? current.manufacturingCost,
       archived: input.archived ?? current.status === "archived",

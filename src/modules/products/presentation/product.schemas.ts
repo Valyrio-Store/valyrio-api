@@ -15,6 +15,8 @@ const productFields = {
   description: z.string().trim().min(1).max(2000),
   /** Where the store lists it. Omitted: `joyeria` on create, unchanged on update. */
   category: z.enum(PRODUCT_CATEGORIES).optional(),
+  /** Listed in "Los favoritos". Omitted: false on create, unchanged on update. */
+  featured: booleanField.optional(),
   price: z.coerce.number().positive(),
   manufacturingCost: z.coerce.number().min(0).optional(),
   archived: booleanField.optional(),

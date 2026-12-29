@@ -19,6 +19,8 @@ export interface Product {
   name: string;
   description: string;
   category: ProductCategory;
+  /** Shown in "Los favoritos" on the home page. */
+  featured: boolean;
   price: number;
   manufacturingCost: number;
   status: ProductStatus;
@@ -36,6 +38,7 @@ export interface ProductData {
   name: string;
   description: string;
   category: ProductCategory;
+  featured: boolean;
   price: number;
   manufacturingCost: number;
   archived: boolean;

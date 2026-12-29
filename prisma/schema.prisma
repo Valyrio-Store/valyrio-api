@@ -233,6 +233,7 @@ model Product {
   description       String                @map("descripcion")
   /// One of PRODUCT_CATEGORIES; the store groups its collections by it.
   category          String                @default("joyeria")
+  featured          Boolean               @default(false)
   status            String                @default("Disponible") @map("estado")
   sizes             Size[]
   images            ProductImage[]
