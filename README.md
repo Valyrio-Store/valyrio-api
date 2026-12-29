@@ -207,7 +207,7 @@ Lists are paginated: `?page=1&limit=20`, answered as `{ data, meta: { page, limi
 | `DELETE /products/{id}` marked the product sold out | archives it (`status: "archived"`) |
 | Sales reports in USD | Córdobas, paid orders only, store time zone |
 
-New required setting: `STORE_WHATSAPP_NUMBER`. `JWT_EXPIRES_IN` now defaults to `7d`.
+New required setting: `STORE_WHATSAPP_NUMBER`. `JWT_EXPIRES_IN` now defaults to `15m`: sessions expire 15 minutes after login and the web app signs the user out when the API answers 401.
 The migration turns every existing order into a `delivered` PayPal order in USD, with its total in córdobas
 estimated at 36.5 per dollar.
 
