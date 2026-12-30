@@ -1,389 +1,375 @@
 [
- {
-  "code": "primaria_a",
-  "name": "Ruta primaria A",
-  "extraKgNio": 21,
-  "sortOrder": 0,
-  "tiers": [
-   {
-    "maxKg": 5,
-    "priceNio": 137
-   },
-   {
-    "maxKg": 10,
-    "priceNio": 220
-   },
-   {
-    "maxKg": 15,
-    "priceNio": 275
-   },
-   {
-    "maxKg": 20,
-    "priceNio": 311
-   },
-   {
-    "maxKg": 25,
-    "priceNio": 380
-   },
-   {
-    "maxKg": 30,
-    "priceNio": 529
-   }
-  ],
-  "zones": [
-   "Nagarote",
-   "La Paz Centro",
-   "Chichigalpa",
-   "León",
-   "Chinandega",
-   "Niquinohomo",
-   "Nindirí",
-   "Masaya",
-   "Diriamba",
-   "Dolores",
-   "Catarina",
-   "Jinotepe",
-   "Las Esquinas",
-   "La Concepción",
-   "San Marcos",
-   "El Rosario",
-   "Granada",
-   "Masatepe",
-   "Nandaime",
-   "Rivas",
-   "San Benito",
-   "Teustepe",
-   "Empalme Boaco",
-   "Boaco",
-   "Camoapa",
-   "Juigalpa",
-   "Empalme San Benito",
-   "Ciudad Darío",
-   "Sébaco",
-   "Matagalpa",
-   "Jinotega",
-   "Estelí",
-   "Managua Municipio"
-  ]
- },
- {
-  "code": "primaria_b",
-  "name": "Ruta primaria B",
-  "extraKgNio": 21,
-  "sortOrder": 1,
-  "tiers": [
-   {
-    "maxKg": 5,
-    "priceNio": 165
-   },
-   {
-    "maxKg": 10,
-    "priceNio": 270
-   },
-   {
-    "maxKg": 15,
-    "priceNio": 338
-   },
-   {
-    "maxKg": 20,
-    "priceNio": 383
-   },
-   {
-    "maxKg": 25,
-    "priceNio": 467
-   },
-   {
-    "maxKg": 30,
-    "priceNio": 654
-   }
-  ],
-  "zones": [
-   "Telica",
-   "Posoltega",
-   "Quezalguaque",
-   "El Viejo",
-   "Corinto",
-   "El Raizón km 15-22",
-   "Belén",
-   "San Juan de Oriente",
-   "Diriá",
-   "La Paz Carazo",
-   "El Guanacaste",
-   "Santa Teresa",
-   "San Jorge",
-   "Buenos Aires",
-   "Las Canoas",
-   "Las Banderas",
-   "San Patricio",
-   "Santo Tomás",
-   "La Palma",
-   "Tecolostote",
-   "Las Maderas",
-   "Chaguitillo",
-   "San Isidro",
-   "La Trinidad",
-   "Santa Cruz",
-   "Somoto",
-   "Ocotal",
-   "Totogalpa",
-   "Condega",
-   "Palacaguina",
-   "Veracruz",
-   "Tipitapa",
-   "Nejapa",
-   "Mateare",
-   "Ciudad Doral",
-   "Ciudad Sandino",
-   "Ticuantepe",
-   "El Crucero",
-   "Los Brasiles"
-  ]
- },
- {
-  "code": "secundaria",
-  "name": "Ruta secundaria",
-  "extraKgNio": 26,
-  "sortOrder": 2,
-  "tiers": [
-   {
-    "maxKg": 5,
-    "priceNio": 341
-   },
-   {
-    "maxKg": 10,
-    "priceNio": 401
-   },
-   {
-    "maxKg": 15,
-    "priceNio": 461
-   },
-   {
-    "maxKg": 20,
-    "priceNio": 595
-   },
-   {
-    "maxKg": 25,
-    "priceNio": 680
-   }
-  ],
-  "zones": [
-   "Ingenio San Antonio",
-   "Paso Caballos",
-   "Malpaisillo",
-   "San Jacinto",
-   "Mina El Limón",
-   "El Resleo",
-   "El Sauce",
-   "Villa Nueva",
-   "Somotillo",
-   "Ochomogo",
-   "Potosí",
-   "Popoyuapa",
-   "Tisma",
-   "Pueblo Nuevo Rivas",
-   "Tola",
-   "San Juan del Sur",
-   "La Curva-Niquinohomo",
-   "San Lorenzo",
-   "La Gateada",
-   "Comalapa",
-   "La Libertad",
-   "Acoyapa",
-   "Santo Domingo",
-   "Villa Sandino",
-   "San Pedro de Lovago",
-   "Muhan",
-   "El Coral",
-   "La Batea",
-   "Muelles de Bueyes",
-   "Nueva Guinea",
-   "El Rama",
-   "Precillas",
-   "Puerto La Esperanza",
-   "Cuapa",
-   "Río Blanco",
-   "Las Calabazas",
-   "Muy Muy",
-   "San Ramón",
-   "San Rafael del Norte",
-   "El Tuma",
-   "La Concordia",
-   "La Dalia",
-   "Pueblo Nuevo-Estelí",
-   "San Lucas",
-   "Mozonte",
-   "Los Cedros",
-   "Villa El Carmen",
-   "San Rafael del Sur",
-   "Masachapa",
-   "Montelimar",
-   "Pochomil"
-  ]
- },
- {
-  "code": "terciaria",
-  "name": "Ruta terciaria",
-  "extraKgNio": 26,
-  "sortOrder": 3,
-  "tiers": [
-   {
-    "maxKg": 5,
-    "priceNio": 389
-   },
-   {
-    "maxKg": 10,
-    "priceNio": 450
-   },
-   {
-    "maxKg": 15,
-    "priceNio": 510
-   },
-   {
-    "maxKg": 20,
-    "priceNio": 643
-   },
-   {
-    "maxKg": 25,
-    "priceNio": 728
-   }
-  ],
-  "zones": [
-   "Empalme de Izapa",
-   "Momotombo",
-   "El Tamarindo",
-   "Ojo de Agua - Las Pilas",
-   "La Reynaga",
-   "Los Zarzales",
-   "Villa 15 de Julio",
-   "Rancherías",
-   "Tonalá",
-   "Ing. Monte Rosa",
-   "Cinco Pinos",
-   "Jícaral",
-   "La Conquista",
-   "Moyogalpa",
-   "Altagracia",
-   "Apompuá - Juigalpa",
-   "El Cacao",
-   "Cara de Mono",
-   "Colonia Rama",
-   "Santa Lucía",
-   "San José de los Remates",
-   "Cuapa",
-   "El Ayote",
-   "La Esperanza",
-   "San Miguelito",
-   "El Almendro",
-   "El Triunfo",
-   "El Tule",
-   "Talolinga",
-   "Laurel Galán",
-   "San Carlos",
-   "Las Azucenas",
-   "Los Chiles",
-   "Wapí",
-   "Solingalpa",
-   "Terrabona",
-   "Esquipulas",
-   "San Dionisio",
-   "Rancho Grande",
-   "San Sebastián de Yalí",
-   "El Cuá",
-   "Waslala",
-   "San José de Bocay",
-   "Mulukukú",
-   "Paiwas",
-   "Naranjo",
-   "Pantasma",
-   "Las Sabanas",
-   "Jalapa",
-   "San Nicolás",
-   "Santa Clara",
-   "San Juan de Limay",
-   "San José de Cusmapa",
-   "Telpaneca",
-   "San Juan de Río Coco",
-   "Wiwilí",
-   "Susucayán",
-   "Quilalí",
-   "El Jícaro",
-   "San Fernando"
-  ]
- },
- {
-  "code": "especial_a",
-  "name": "Ruta especial A",
-  "extraKgNio": 73,
-  "sortOrder": 4,
-  "tiers": [
-   {
-    "maxKg": 1,
-    "priceNio": 217
-   },
-   {
-    "maxKg": 5,
-    "priceNio": 297
-   },
-   {
-    "maxKg": 10,
-    "priceNio": 560
-   }
-  ],
-  "zones": [
-   "Bilwi-Puerto Cabezas",
-   "Siuna",
-   "Rosita",
-   "Bonanza",
-   "Sun Sun",
-   "Sahsa",
-   "El Naranjal (Puerto Cabezas)",
-   "Bánacruz",
-   "Empalme Alamikamba",
-   "Bluefields"
-  ]
- },
- {
-  "code": "especial_b",
-  "name": "Ruta especial B",
-  "extraKgNio": 99,
-  "sortOrder": 5,
-  "tiers": [
-   {
-    "maxKg": 5,
-    "priceNio": 683
-   }
-  ],
-  "zones": [
-   "Achuapa",
-   "Poneloya",
-   "Santa Rosa del Peñón",
-   "Guasaule",
-   "Puerto Morazán",
-   "Las Peñitas",
-   "Peñas Blancas",
-   "Sapoa",
-   "Playa Limón 1-2",
-   "Cárdenas (Rivas)",
-   "Las Salinas de Tola",
-   "Rancho Sta. Ana (Tola)",
-   "Hacienda Iguana",
-   "Malacatoya",
-   "Puerto Príncipe",
-   "Puerto Viejo (Waslala)",
-   "Wamblam",
-   "Ayapal",
-   "Santa Rita",
-   "San Pedro del Norte (Río Blanco)",
-   "Las Manos",
-   "El Guineo",
-   "Copemo",
-   "Ubu Norte",
-   "Waspán Atlántico",
-   "Corn Island",
-   "Laguna de Perlas",
-   "Kukra Hill",
-   "El Tortuguero",
-   "Maleconcito"
-  ]
- }
+  {
+    "code": "primaria_a",
+    "name": "Ruta primaria A",
+    "extraKgNio": 21,
+    "sortOrder": 0,
+    "tiers": [
+      {
+        "maxKg": 5,
+        "priceNio": 137
+      },
+      {
+        "maxKg": 10,
+        "priceNio": 220
+      },
+      {
+        "maxKg": 15,
+        "priceNio": 275
+      },
+      {
+        "maxKg": 20,
+        "priceNio": 311
+      },
+      {
+        "maxKg": 25,
+        "priceNio": 380
+      },
+      {
+        "maxKg": 30,
+        "priceNio": 529
+      }
+    ],
+    "zones": [
+      "Nagarote",
+      "La Paz Centro",
+      "Chichigalpa",
+      "León",
+      "Chinandega",
+      "Niquinohomo",
+      "Nindirí",
+      "Masaya",
+      "Diriamba",
+      "Dolores",
+      "Catarina",
+      "Jinotepe",
+      "Las Esquinas",
+      "La Concepción",
+      "San Marcos",
+      "El Rosario",
+      "Granada",
+      "Masatepe",
+      "Nandaime",
+      "Rivas",
+      "San Benito",
+      "Teustepe",
+      "Empalme Boaco",
+      "Boaco",
+      "Camoapa",
+      "Juigalpa",
+      "Empalme San Benito",
+      "Ciudad Darío",
+      "Sébaco",
+      "Matagalpa",
+      "Jinotega",
+      "Estelí"
+    ]
+  },
+  {
+    "code": "primaria_b",
+    "name": "Ruta primaria B",
+    "extraKgNio": 21,
+    "sortOrder": 1,
+    "tiers": [
+      {
+        "maxKg": 5,
+        "priceNio": 165
+      },
+      {
+        "maxKg": 10,
+        "priceNio": 270
+      },
+      {
+        "maxKg": 15,
+        "priceNio": 338
+      },
+      {
+        "maxKg": 20,
+        "priceNio": 383
+      },
+      {
+        "maxKg": 25,
+        "priceNio": 467
+      },
+      {
+        "maxKg": 30,
+        "priceNio": 654
+      }
+    ],
+    "zones": [
+      "Telica",
+      "Posoltega",
+      "Quezalguaque",
+      "El Viejo",
+      "Corinto",
+      "El Raizón km 15-22",
+      "Belén",
+      "San Juan de Oriente",
+      "Diriá",
+      "La Paz Carazo",
+      "El Guanacaste",
+      "Santa Teresa",
+      "San Jorge",
+      "Buenos Aires",
+      "Las Canoas",
+      "Las Banderas",
+      "San Patricio",
+      "Santo Tomás",
+      "La Palma",
+      "Tecolostote",
+      "Las Maderas",
+      "Chaguitillo",
+      "San Isidro",
+      "La Trinidad",
+      "Santa Cruz",
+      "Somoto",
+      "Ocotal",
+      "Totogalpa",
+      "Condega",
+      "Palacaguina",
+      "Veracruz"
+    ]
+  },
+  {
+    "code": "secundaria",
+    "name": "Ruta secundaria",
+    "extraKgNio": 26,
+    "sortOrder": 2,
+    "tiers": [
+      {
+        "maxKg": 5,
+        "priceNio": 341
+      },
+      {
+        "maxKg": 10,
+        "priceNio": 401
+      },
+      {
+        "maxKg": 15,
+        "priceNio": 461
+      },
+      {
+        "maxKg": 20,
+        "priceNio": 595
+      },
+      {
+        "maxKg": 25,
+        "priceNio": 680
+      }
+    ],
+    "zones": [
+      "Ingenio San Antonio",
+      "Paso Caballos",
+      "Malpaisillo",
+      "San Jacinto",
+      "Mina El Limón",
+      "El Resleo",
+      "El Sauce",
+      "Villa Nueva",
+      "Somotillo",
+      "Ochomogo",
+      "Potosí",
+      "Popoyuapa",
+      "Tisma",
+      "Pueblo Nuevo Rivas",
+      "Tola",
+      "San Juan del Sur",
+      "La Curva-Niquinohomo",
+      "San Lorenzo",
+      "La Gateada",
+      "Comalapa",
+      "La Libertad",
+      "Acoyapa",
+      "Santo Domingo",
+      "Villa Sandino",
+      "San Pedro de Lovago",
+      "Muhan",
+      "El Coral",
+      "La Batea",
+      "Muelles de Bueyes",
+      "Nueva Guinea",
+      "El Rama",
+      "Precillas",
+      "Puerto La Esperanza",
+      "Cuapa",
+      "Río Blanco",
+      "Las Calabazas",
+      "Muy Muy",
+      "San Ramón",
+      "San Rafael del Norte",
+      "El Tuma",
+      "La Concordia",
+      "La Dalia",
+      "Pueblo Nuevo-Estelí",
+      "San Lucas",
+      "Mozonte",
+      "Los Cedros"
+    ]
+  },
+  {
+    "code": "terciaria",
+    "name": "Ruta terciaria",
+    "extraKgNio": 26,
+    "sortOrder": 3,
+    "tiers": [
+      {
+        "maxKg": 5,
+        "priceNio": 389
+      },
+      {
+        "maxKg": 10,
+        "priceNio": 450
+      },
+      {
+        "maxKg": 15,
+        "priceNio": 510
+      },
+      {
+        "maxKg": 20,
+        "priceNio": 643
+      },
+      {
+        "maxKg": 25,
+        "priceNio": 728
+      }
+    ],
+    "zones": [
+      "Empalme de Izapa",
+      "Momotombo",
+      "El Tamarindo",
+      "Ojo de Agua - Las Pilas",
+      "La Reynaga",
+      "Los Zarzales",
+      "Villa 15 de Julio",
+      "Rancherías",
+      "Tonalá",
+      "Ing. Monte Rosa",
+      "Cinco Pinos",
+      "Jícaral",
+      "La Conquista",
+      "Moyogalpa",
+      "Altagracia",
+      "Apompuá - Juigalpa",
+      "El Cacao",
+      "Cara de Mono",
+      "Colonia Rama",
+      "Santa Lucía",
+      "San José de los Remates",
+      "Cuapa",
+      "El Ayote",
+      "La Esperanza",
+      "San Miguelito",
+      "El Almendro",
+      "El Triunfo",
+      "El Tule",
+      "Talolinga",
+      "Laurel Galán",
+      "San Carlos",
+      "Las Azucenas",
+      "Los Chiles",
+      "Wapí",
+      "Solingalpa",
+      "Terrabona",
+      "Esquipulas",
+      "San Dionisio",
+      "Rancho Grande",
+      "San Sebastián de Yalí",
+      "El Cuá",
+      "Waslala",
+      "San José de Bocay",
+      "Mulukukú",
+      "Paiwas",
+      "Naranjo",
+      "Pantasma",
+      "Las Sabanas",
+      "Jalapa",
+      "San Nicolás",
+      "Santa Clara",
+      "San Juan de Limay",
+      "San José de Cusmapa",
+      "Telpaneca",
+      "San Juan de Río Coco",
+      "Wiwilí",
+      "Susucayán",
+      "Quilalí",
+      "El Jícaro",
+      "San Fernando"
+    ]
+  },
+  {
+    "code": "especial_a",
+    "name": "Ruta especial A",
+    "extraKgNio": 73,
+    "sortOrder": 4,
+    "tiers": [
+      {
+        "maxKg": 1,
+        "priceNio": 217
+      },
+      {
+        "maxKg": 5,
+        "priceNio": 297
+      },
+      {
+        "maxKg": 10,
+        "priceNio": 560
+      }
+    ],
+    "zones": [
+      "Bilwi-Puerto Cabezas",
+      "Siuna",
+      "Rosita",
+      "Bonanza",
+      "Sun Sun",
+      "Sahsa",
+      "El Naranjal (Puerto Cabezas)",
+      "Bánacruz",
+      "Empalme Alamikamba",
+      "Bluefields"
+    ]
+  },
+  {
+    "code": "especial_b",
+    "name": "Ruta especial B",
+    "extraKgNio": 99,
+    "sortOrder": 5,
+    "tiers": [
+      {
+        "maxKg": 5,
+        "priceNio": 683
+      }
+    ],
+    "zones": [
+      "Achuapa",
+      "Poneloya",
+      "Santa Rosa del Peñón",
+      "Guasaule",
+      "Puerto Morazán",
+      "Las Peñitas",
+      "Peñas Blancas",
+      "Sapoa",
+      "Playa Limón 1-2",
+      "Cárdenas (Rivas)",
+      "Las Salinas de Tola",
+      "Rancho Sta. Ana (Tola)",
+      "Hacienda Iguana",
+      "Malacatoya",
+      "Puerto Príncipe",
+      "Puerto Viejo (Waslala)",
+      "Wamblam",
+      "Ayapal",
+      "Santa Rita",
+      "San Pedro del Norte (Río Blanco)",
+      "Las Manos",
+      "El Guineo",
+      "Copemo",
+      "Ubu Norte",
+      "Waspán Atlántico",
+      "Corn Island",
+      "Laguna de Perlas",
+      "Kukra Hill",
+      "El Tortuguero",
+      "Maleconcito"
+    ]
+  }
 ]
