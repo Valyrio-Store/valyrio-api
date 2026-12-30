@@ -42,6 +42,16 @@ async function seedShippingZones(): Promise<void> {
  * Cargo Trans price routes: tiers by weight, and the destinations priced by each route.
  * Like the zones, rows are only added, never updated, so edits made in the admin survive a deploy.
  */
+/** Managua is served by the store's own couriers, so these Cargo Trans destinations are hidden. */
+const MANAGUA_CARGO_DESTINATIONS = ["Ciudad Doral", "Ciudad Sandino", "El Crucero", "Los Brasiles", "Managua Municipio", "Masachapa", "Mateare", "Montelimar", "Nejapa", "Pochomil", "San Rafael del Sur", "Ticuantepe", "Tipitapa", "Villa El Carmen"];
+
+async function hideManaguaFromCargo(): Promise<void> {
+  await prisma.shippingZone.updateMany({
+    where: { carrier: "cargo_trans", name: { in: MANAGUA_CARGO_DESTINATIONS } },
+    data: { active: false },
+  });
+}
+
 async function seedCargoRoutes(): Promise<void> {
   let zonesAdded = 0;
   let sortOrder = (await prisma.shippingZone.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? -1;
@@ -102,6 +112,7 @@ async function seedFirstAdmin(): Promise<void> {
 seedRoles()
   .then(seedShippingZones)
   .then(seedCargoRoutes)
+  .then(hideManaguaFromCargo)
   .then(seedFirstAdmin)
   .catch((error) => {
     console.error("Seed failed:", error);
