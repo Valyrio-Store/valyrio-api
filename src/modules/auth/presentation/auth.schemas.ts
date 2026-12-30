@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { passwordRule } from "../../../shared/http/validation-rules";
+import { passwordRule, phoneRule } from "../../../shared/http/validation-rules";
 
 const email = z.string().trim().toLowerCase().email().max(255);
 const password = passwordRule;
@@ -9,6 +9,8 @@ export const registerSchema = z.object({
   lastName: z.string().trim().min(1).max(100),
   email,
   address: z.string().trim().min(1).max(255),
+  // Required for new customers: the store and the courier need a number to reach them.
+  phone: phoneRule.refine((v) => v !== "", "Phone number is required"),
   password,
 });
 
