@@ -51,6 +51,7 @@ export class CheckoutPlanner {
       const product = await this.products.findById(item.productId);
       if (product) weightKg += product.weightKg * item.quantity;
     }
+    await this.failIfWeightMissing(cart.items, shippingZoneId);
     const shipping = await this.shipping.quote(shippingZoneId, round2(weightKg));
     return { shipping, weightKg: round2(weightKg) };
   }
@@ -86,9 +87,21 @@ export class CheckoutPlanner {
     }
     const itemsNio = lines.reduce((sum, line) => sum + line.subtotal, 0);
     // Cargo Trans is priced by the weight of the whole order; the other zones ignore it.
+    await this.failIfWeightMissing(cart.items, shippingZoneId);
     const shipping = await this.shipping.quote(shippingZoneId, round2(weightKg));
     // The fee is read here, never taken from the request.
     const dedication = dedicationMessage ? { message: dedicationMessage, amountNio: await this.settings.dedicationFeeNio() } : null;
     return { lines, shipping, dedication, totalNio: round2(itemsNio + shipping.amountNio + (dedication?.amountNio ?? 0)) };
+  }
+
+  /** Names the product that blocks a weight-priced delivery, so the customer knows what to fix. */
+  private async failIfWeightMissing(items: { productId: number }[], shippingZoneId: number): Promise<void> {
+    if (!(await this.shipping.needsWeight(shippingZoneId))) return;
+    for (const item of items) {
+      const product = await this.products.findById(item.productId);
+      if (product && product.weightKg <= 0) {
+        throw new BusinessRuleError(`Falta el peso de ${product.name} para calcular el envío por Cargo Trans`);
+      }
+    }
   }
 }

@@ -33,7 +33,7 @@ describe("CheckoutPlanner dedication", () => {
     new CheckoutPlanner(
       { findByUser: async () => ({ items: [{ productId: 1, name: "Anillo", quantity: 2, size: null }] }) } as never,
       { findById: async () => product } as never,
-      { quote: async () => ({ zoneId: 1, zoneName: "Altamira", carrier: "local", amountNio: 70, toBeArranged: false }) } as never,
+      { quote: async () => ({ zoneId: 1, zoneName: "Altamira", carrier: "local", amountNio: 70, toBeArranged: false }), needsWeight: async () => false } as never,
       new SettingsService(memory({ dedication_fee_nio: String(fee) }), 20),
     );
 

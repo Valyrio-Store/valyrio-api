@@ -42,7 +42,7 @@ describe("ShippingService.quote", () => {
 
   it("refuses a Cargo Trans destination without a route, and an order with no weight", async () => {
     await expect(service.quote(4, 3)).rejects.toThrow(/yet/);
-    await expect(service.quote(2, 0)).rejects.toThrow(/no weight/);
+    await expect(service.quote(2, 0)).rejects.toThrow(/peso/);
   });
 
   it("refuses inactive and unknown zones", async () => {

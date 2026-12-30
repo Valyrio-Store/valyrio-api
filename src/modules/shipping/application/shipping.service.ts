@@ -11,6 +11,12 @@ export class ShippingService {
     return (await this.zones.list(false)).filter(isDeliverable);
   }
 
+  /** True when the zone is priced by weight, so products without weight block the checkout. */
+  async needsWeight(zoneId: number): Promise<boolean> {
+    const zone = await this.zones.findById(zoneId);
+    return zone?.carrier === "cargo_trans";
+  }
+
   listRoutes(): Promise<CargoRoute[]> {
     return this.zones.listRoutes();
   }
@@ -56,7 +62,7 @@ export class ShippingService {
       // Cargo Trans is priced by the weight of the whole order on the route of the destination.
       const route = zone.routeId === null ? null : await this.zones.findRoute(zone.routeId);
       if (!route) throw new BusinessRuleError(`We do not deliver to ${zone.name} yet`);
-      if (weightKg <= 0) throw new BusinessRuleError("Some products have no weight set, so the Cargo Trans price cannot be calculated");
+      if (weightKg <= 0) throw new BusinessRuleError(`Falta el peso de los productos para calcular el envío a ${zone.name} por Cargo Trans`);
       return {
         zoneId: zone.id,
         zoneName: zone.name,
