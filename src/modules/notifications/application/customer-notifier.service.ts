@@ -28,7 +28,7 @@ export class EmailCustomerNotifier implements CustomerNotifier {
     private readonly recipients: RecipientLookup,
     private readonly onError: (context: string, error: unknown) => void = (context, error) =>
       console.error(`[notifications] ${context}:`, error),
-    /** Optional: emails the admins who want to know about new orders. */
+    /** Optional: emails the admins about each new order. */
     private readonly adminAlert?: AdminOrderAlert,
   ) {
     this.config = toConfig(config);

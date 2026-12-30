@@ -108,15 +108,15 @@ const emailSender = (): EmailSender =>
 /** Sends the customer emails. Recipients are read from the users table; inactive accounts get nothing. */
 function buildCustomerNotifier(userRepository: PrismaUserRepository) {
   const sender = emailSender();
-  const adminAlert = new AdminOrderAlert(sender, {
-    // Active admins who kept the default (or turned on) the new-order email.
-    findOrderAlertRecipients: () =>
+  const config = emailConfig();
+  const adminAlert = new AdminOrderAlert(sender, config, {
+    findAdminRecipients: () =>
       prisma.user.findMany({
-        where: { roleId: Role.ADMIN, status: "Activo", orderAlerts: true },
+        where: { roleId: Role.ADMIN, status: "Activo" },
         select: { email: true },
       }),
   });
-  return new EmailCustomerNotifier(sender, emailConfig(), {
+  return new EmailCustomerNotifier(sender, config, {
     findRecipient: async (userId) => {
       const user = await userRepository.findProfile(userId);
       if (!user || user.status !== "active") return null;

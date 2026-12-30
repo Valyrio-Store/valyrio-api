@@ -13,6 +13,7 @@ export const EMAIL_KEYS = [
   "order_out_for_delivery",
   "order_delivered",
   "order_cancelled",
+  "admin_new_order",
   "abandoned_cart",
   "password_reset",
 ] as const;
@@ -201,6 +202,23 @@ export const EMAIL_DEFINITIONS: EmailDefinition[] = [
     title: "Tu pedido fue cancelado",
     intro: "El stock quedó disponible de nuevo.",
   }),
+  {
+    key: "admin_new_order",
+    group: "Pedidos",
+    name: "Pedido nuevo (aviso al admin)",
+    trigger: "Cada vez que entra un pedido nuevo. Se envía a todos los admins activos.",
+    canDisable: true,
+    variables: [STORE, ORDER_CODE, { name: "total", description: "Total del pedido en córdobas", example: "C$ 1,520" }],
+    defaults: {
+      subject: "Nuevo pedido {{orderCode}}",
+      eyebrow: "Pedido nuevo",
+      title: "Llegó un pedido",
+      intro: "Revísalo en el panel de administración.",
+      message: "",
+      closing: "",
+      ctaLabel: "Abrir pedidos",
+    },
+  },
   {
     key: "password_reset",
     group: "Seguridad",
