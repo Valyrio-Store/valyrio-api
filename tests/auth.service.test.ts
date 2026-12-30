@@ -44,6 +44,7 @@ describe("AuthService", () => {
       lastName: "Lopez",
       email: "ana@example.com",
       address: "Managua",
+      phone: "88887777",
       password: "supersecret",
     });
     expect(session).toMatchObject({ roleId: 2, cartId: session.userId * 100 });
@@ -53,7 +54,7 @@ describe("AuthService", () => {
   it("rejects a duplicate email", async () => {
     users.seed({ email: "ana@example.com", passwordHash: "x" });
     await expect(
-      auth.register({ firstName: "A", lastName: "B", email: "ana@example.com", address: "x", password: "supersecret" }),
+      auth.register({ firstName: "A", lastName: "B", email: "ana@example.com", address: "x", phone: "88887777", password: "supersecret" }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 

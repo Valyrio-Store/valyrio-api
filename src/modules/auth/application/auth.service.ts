@@ -20,6 +20,7 @@ export interface RegisterInput {
   lastName: string;
   email: string;
   address: string;
+  phone: string;
   password: string;
 }
 
@@ -55,6 +56,7 @@ export class AuthService {
       firstName: input.firstName,
       lastName: input.lastName,
       address: input.address,
+      phone: input.phone,
     });
     void this.notifier.welcome(user.id);
     return this.startSession(user);
