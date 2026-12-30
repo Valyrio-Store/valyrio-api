@@ -18,6 +18,7 @@ export function createOrderRoutes(controller: OrderController, authenticate: Req
   const router = Router();
   const adminOnly = [authenticate, authorize(Role.ADMIN)];
 
+  router.get("/orders/shipping-quote", authenticate, asyncHandler(controller.shippingQuote));
   router.post("/orders", authenticate, validate({ body: placeOrderSchema }), asyncHandler(controller.place));
   router.get("/orders", ...adminOnly, validate({ query: listOrdersQuerySchema }), asyncHandler(controller.list));
   router.get("/orders/counts", ...adminOnly, asyncHandler(controller.counts));

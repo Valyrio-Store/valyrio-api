@@ -1,5 +1,5 @@
-import { PrismaClient, ShippingZone as ShippingZoneRecord } from "@prisma/client";
-import { NewShippingZone, ShippingCarrier, ShippingZone, ShippingZoneChanges } from "../domain/shipping-zone";
+import { CargoRoute as CargoRouteRecord, CargoRateTier, PrismaClient, ShippingZone as ShippingZoneRecord } from "@prisma/client";
+import { NewShippingZone, ShippingCarrier, ShippingZone, ShippingZoneChanges, CargoRoute } from "../domain/shipping-zone";
 import { ShippingRepository } from "../domain/shipping.repository";
 
 const toZone = (record: ShippingZoneRecord): ShippingZone => ({
@@ -8,12 +8,34 @@ const toZone = (record: ShippingZoneRecord): ShippingZone => ({
   name: record.name,
   carrier: record.carrier as ShippingCarrier,
   priceNio: record.priceNio?.toNumber() ?? null,
+  routeId: record.routeId,
   active: record.active,
+  sortOrder: record.sortOrder,
+});
+
+const toRoute = (record: CargoRouteRecord & { tiers: CargoRateTier[] }): CargoRoute => ({
+  id: record.id,
+  code: record.code,
+  name: record.name,
+  rate: {
+    extraKgNio: record.extraKgNio.toNumber(),
+    tiers: record.tiers.map((tier) => ({ maxKg: tier.maxKg.toNumber(), priceNio: tier.priceNio.toNumber() })),
+  },
   sortOrder: record.sortOrder,
 });
 
 export class PrismaShippingRepository implements ShippingRepository {
   constructor(private readonly db: PrismaClient) {}
+
+  async listRoutes(): Promise<CargoRoute[]> {
+    const records = await this.db.cargoRoute.findMany({ include: { tiers: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
+    return records.map(toRoute);
+  }
+
+  async findRoute(id: number): Promise<CargoRoute | null> {
+    const record = await this.db.cargoRoute.findUnique({ where: { id }, include: { tiers: true } });
+    return record && toRoute(record);
+  }
 
   async list(includeInactive: boolean): Promise<ShippingZone[]> {
     const records = await this.db.shippingZone.findMany({

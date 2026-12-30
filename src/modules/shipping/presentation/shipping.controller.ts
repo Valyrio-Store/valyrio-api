@@ -8,6 +8,10 @@ export class ShippingController {
     res.json({ data: await this.shipping.listAvailable() });
   };
 
+  listRoutes = async (_req: Request, res: Response) => {
+    res.json({ data: await this.shipping.listRoutes() });
+  };
+
   listAll = async (_req: Request, res: Response) => {
     res.json({ data: await this.shipping.listAll() });
   };

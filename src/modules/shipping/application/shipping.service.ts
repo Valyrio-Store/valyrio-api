@@ -1,6 +1,7 @@
 import { BusinessRuleError, ConflictError, NotFoundError } from "../../../shared/domain/errors";
-import { NewShippingZone, ShippingQuote, ShippingZone, ShippingZoneChanges } from "../domain/shipping-zone";
+import { CargoRoute, NewShippingZone, ShippingQuote, ShippingZone, ShippingZoneChanges } from "../domain/shipping-zone";
 import { ShippingRepository } from "../domain/shipping.repository";
+import { cargoPriceNio } from "../domain/cargo-rate";
 
 export class ShippingService {
   constructor(private readonly zones: ShippingRepository) {}
@@ -8,6 +9,10 @@ export class ShippingService {
   /** What the checkout offers: active zones only. */
   async listAvailable(): Promise<ShippingZone[]> {
     return (await this.zones.list(false)).filter(isDeliverable);
+  }
+
+  listRoutes(): Promise<CargoRoute[]> {
+    return this.zones.listRoutes();
   }
 
   listAll(): Promise<ShippingZone[]> {
@@ -42,20 +47,32 @@ export class ShippingService {
    * The delivery fee for a checkout. The price always comes from here, never from the
    * request, so a customer cannot choose what to pay.
    */
-  async quote(zoneId: number): Promise<ShippingQuote> {
+  async quote(zoneId: number, weightKg = 0): Promise<ShippingQuote> {
     const zone = await this.zones.findById(zoneId);
     if (!zone) throw new NotFoundError("Shipping zone");
     if (!zone.active) throw new BusinessRuleError(`We do not deliver to ${zone.name} right now`);
-    // Cargo Trans deliveries are not sold yet: there is no price table for them.
-    if (zone.carrier !== "local" || zone.priceNio === null) {
-      throw new BusinessRuleError(`We do not deliver to ${zone.name} yet`);
+
+    if (zone.carrier === "cargo_trans") {
+      // Cargo Trans is priced by the weight of the whole order on the route of the destination.
+      const route = zone.routeId === null ? null : await this.zones.findRoute(zone.routeId);
+      if (!route) throw new BusinessRuleError(`We do not deliver to ${zone.name} yet`);
+      if (weightKg <= 0) throw new BusinessRuleError("Some products have no weight set, so the Cargo Trans price cannot be calculated");
+      return {
+        zoneId: zone.id,
+        zoneName: zone.name,
+        carrier: zone.carrier,
+        amountNio: cargoPriceNio(route.rate, weightKg),
+        toBeArranged: false,
+      };
     }
+
+    if (zone.priceNio === null) throw new BusinessRuleError(`We do not deliver to ${zone.name} yet`);
     return {
       zoneId: zone.id,
       zoneName: zone.name,
       carrier: zone.carrier,
-      amountNio: zone.priceNio ?? 0,
-      toBeArranged: zone.priceNio === null,
+      amountNio: zone.priceNio,
+      toBeArranged: false,
     };
   }
 
@@ -66,8 +83,9 @@ export class ShippingService {
   }
 }
 
-/** Zones the store delivers itself and has a price for. */
-const isDeliverable = (zone: ShippingZone): boolean => zone.carrier === "local" && zone.priceNio !== null;
+/** Zones the store delivers itself with a fixed price, and Cargo Trans destinations with a route. */
+const isDeliverable = (zone: ShippingZone): boolean =>
+  (zone.carrier === "local" && zone.priceNio !== null) || (zone.carrier === "cargo_trans" && zone.routeId !== null);
 
 const isUniqueViolation = (error: unknown): boolean =>
   typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002";

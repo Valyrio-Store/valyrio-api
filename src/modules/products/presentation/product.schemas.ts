@@ -17,6 +17,8 @@ const productFields = {
   category: z.enum(PRODUCT_CATEGORIES).optional(),
   /** Listed in "Los favoritos". Omitted: false on create, unchanged on update. */
   featured: booleanField.optional(),
+  /** Kilos of one unit; Cargo Trans shipping is priced from the order weight. */
+  weightKg: z.coerce.number().min(0).max(999).optional(),
   price: z.coerce.number().positive(),
   manufacturingCost: z.coerce.number().min(0).optional(),
   archived: booleanField.optional(),
