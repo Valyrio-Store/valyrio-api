@@ -29,6 +29,10 @@ export const updateStatusSchema = z.object({
   status: z.enum(["active", "inactive"]),
 });
 
+export const updateOrderAlertsSchema = z.object({
+  enabled: z.boolean(),
+});
+
 export const updateRoleSchema = z.object({
   role: z.enum(["admin", "customer", "courier"]),
 });

@@ -1,3 +1,5 @@
+import { AdminOrderAlert } from "./modules/notifications/application/admin-order-alert";
+import { Role } from "./shared/domain/roles";
 import rateLimit from "express-rate-limit";
 import { Router } from "express";
 import { env } from "./config/env";
@@ -105,13 +107,22 @@ const emailSender = (): EmailSender =>
 
 /** Sends the customer emails. Recipients are read from the users table; inactive accounts get nothing. */
 function buildCustomerNotifier(userRepository: PrismaUserRepository) {
-  return new EmailCustomerNotifier(emailSender(), emailConfig(), {
+  const sender = emailSender();
+  const adminAlert = new AdminOrderAlert(sender, {
+    // Active admins who kept the default (or turned on) the new-order email.
+    findOrderAlertRecipients: () =>
+      prisma.user.findMany({
+        where: { roleId: Role.ADMIN, status: "Activo", orderAlerts: true },
+        select: { email: true },
+      }),
+  });
+  return new EmailCustomerNotifier(sender, emailConfig(), {
     findRecipient: async (userId) => {
       const user = await userRepository.findProfile(userId);
       if (!user || user.status !== "active") return null;
       return { email: user.email, firstName: user.firstName ?? "" };
     },
-  });
+  }, undefined, adminAlert);
 }
 
 /** Used by the daily job that reminds customers about idle carts. */

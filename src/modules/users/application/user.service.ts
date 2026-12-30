@@ -90,6 +90,12 @@ export class UserService {
     return this.users.updateRole(userId, roleId);
   }
 
+  /** Whether this admin gets an email for each new order. */
+  async updateOrderAlerts(userId: number, enabled: boolean): Promise<UserProfile> {
+    await this.getProfile(userId);
+    return this.users.updateOrderAlerts(userId, enabled);
+  }
+
   async updateStatus(requester: AuthUser, userId: number, status: UserStatus): Promise<UserProfile> {
     if (requester.id === userId) throw new ForbiddenError("You cannot change your own status");
     await this.getProfile(userId);

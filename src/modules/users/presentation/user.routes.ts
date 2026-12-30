@@ -6,7 +6,7 @@ import { imageUpload } from "../../../shared/http/middlewares/upload";
 import { validate } from "../../../shared/http/middlewares/validate";
 import { userIdParamsSchema } from "../../../shared/http/schemas";
 import { UserController } from "./user.controller";
-import { createStaffSchema, listUsersQuerySchema, updateProfileSchema, updateRoleSchema, updateStatusSchema } from "./user.schemas";
+import { createStaffSchema, listUsersQuerySchema, updateOrderAlertsSchema, updateProfileSchema, updateRoleSchema, updateStatusSchema } from "./user.schemas";
 
 export function createUserRoutes(controller: UserController, authenticate: RequestHandler): Router {
   const router = Router();
@@ -31,6 +31,13 @@ export function createUserRoutes(controller: UserController, authenticate: Reque
     ...adminOnly,
     validate({ params: userIdParamsSchema, body: updateStatusSchema }),
     asyncHandler(controller.updateStatus),
+  );
+
+  router.patch(
+    "/users/:userId/order-alerts",
+    ...adminOnly,
+    validate({ params: userIdParamsSchema, body: updateOrderAlertsSchema }),
+    asyncHandler(controller.updateOrderAlerts),
   );
 
   router.patch(

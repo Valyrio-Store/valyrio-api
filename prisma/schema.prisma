@@ -54,6 +54,8 @@ model User {
   resetToken        String?
   resetTokenExpiry  DateTime?
   status            String           @default("Activo") @map("estado")
+  // Admins get an email for each new order when this is on. Default on.
+  orderAlerts       Boolean          @default(true) @map("avisarPedidos")
   lastLoginAt       DateTime?        @map("ultimoAcceso")
   role              Role             @relation(fields: [roleId], references: [id])
   profile           Profile?

@@ -187,6 +187,11 @@ export class PrismaUserRepository implements UserRepository {
     return toProfile(user);
   }
 
+  async updateOrderAlerts(id: number, enabled: boolean): Promise<UserProfile> {
+    const user = await this.db.user.update({ where: { id }, data: { orderAlerts: enabled }, include: profileInclude });
+    return toProfile(user);
+  }
+
   async updateRole(id: number, roleId: number): Promise<UserProfile> {
     const user = await this.db.user.update({ where: { id }, data: { roleId }, include: profileInclude });
     return toProfile(user);
