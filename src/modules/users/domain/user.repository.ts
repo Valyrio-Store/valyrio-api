@@ -17,6 +17,7 @@ export interface UserRepository {
   updateProfile(id: number, changes: ProfileChanges): Promise<UserProfile>;
   updateStatus(id: number, status: UserStatus): Promise<UserProfile>;
   updateRole(id: number, roleId: number): Promise<UserProfile>;
+  updateOrderAlerts(id: number, enabled: boolean): Promise<UserProfile>;
   /** Orders assigned to this courier that are not delivered or cancelled yet. */
   countOpenDeliveries(courierId: number): Promise<number>;
 }

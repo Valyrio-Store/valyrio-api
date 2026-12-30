@@ -71,6 +71,9 @@ export class InMemoryUserRepository implements UserRepository {
   async updateRole(_id: number, _roleId: number): Promise<UserProfile> {
     throw new Error("not used");
   }
+  async updateOrderAlerts(_id: number, _enabled: boolean): Promise<UserProfile> {
+    throw new Error("not used");
+  }
   async countOpenDeliveries(): Promise<number> {
     return 0;
   }
