@@ -1,3 +1,4 @@
+import { SettingsService } from "../../settings/application/settings.service";
 import { CustomerNotifier, noNotifications } from "../../notifications/domain/customer-notifier";
 import { BusinessRuleError, ExternalServiceError, NotFoundError } from "../../../shared/domain/errors";
 import { round2 } from "../../../shared/domain/money";
@@ -25,11 +26,14 @@ export class PayPalCheckoutService {
     private readonly orders: OrderRepository,
     /** Córdobas per US dollar. */
     private readonly exchangeRate: number,
+    private readonly settings: SettingsService,
     private readonly notifier: CustomerNotifier = noNotifications,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   async createPayment(userId: number, { zoneId, ...delivery }: CheckoutDelivery, dedication?: string): Promise<GatewayOrder> {
+    // The store can switch PayPal off from the admin panel; the server refuses new payments too.
+    if (!(await this.settings.paypalEnabled())) throw new BusinessRuleError("El pago con PayPal está desactivado. Paga por WhatsApp.");
     const plan = await this.planner.plan(userId, zoneId, dedication);
 
     // PayPal needs each unit price in whole cents, and the sum of the items must equal the total.
