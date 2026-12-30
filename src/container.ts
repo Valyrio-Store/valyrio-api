@@ -171,6 +171,7 @@ export function buildRouters(): Router[] {
     new PrismaPaymentRepository(prisma),
     orderRepository,
     env.EXCHANGE_RATE_NIO_PER_USD,
+    settingsService,
     notifier,
   );
 

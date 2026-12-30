@@ -16,7 +16,7 @@ describe("SettingsService dedication fee", () => {
 
   it("returns the saved value after an update, including zero", async () => {
     const service = new SettingsService(memory(), 20);
-    expect(await service.update({ dedicationFeeNio: 35.5 })).toEqual({ dedicationFeeNio: 35.5 });
+    expect(await service.update({ dedicationFeeNio: 35.5 })).toEqual({ dedicationFeeNio: 35.5, paypalEnabled: false });
     expect(await service.dedicationFeeNio()).toBe(35.5);
     await service.update({ dedicationFeeNio: 0 });
     expect(await service.dedicationFeeNio()).toBe(0);
