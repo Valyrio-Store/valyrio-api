@@ -8,6 +8,7 @@ import {
   orderStatusEmail,
   passwordResetEmail,
   welcomeEmail,
+  adminNewOrderEmail,
 } from "./email-templates";
 
 const recipient = { firstName: "Ana" };
@@ -32,6 +33,8 @@ export function renderSample(key: EmailKey, brand: Brand, copy: EmailCopy): Rend
       return orderPlacedEmail(brand, { ...order, paymentMethod: "whatsapp", whatsappUrl: "https://wa.me/50581450473" }, copy);
     case "order_placed_paypal":
       return orderPlacedEmail(brand, { ...order, paymentMethod: "paypal", whatsappUrl: null }, copy);
+    case "admin_new_order":
+      return adminNewOrderEmail(brand, { code: "VAL-000123", total: "C$ 1,490", paymentLabel: "WhatsApp (pago pendiente)" }, copy);
     case "password_reset":
       return passwordResetEmail(brand, `${brand.frontendUrl.replace(/\/$/, "")}/reset-password/ejemplo`, copy);
     default: {

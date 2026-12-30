@@ -447,3 +447,32 @@ export function passwordResetEmail(brand: Brand, resetUrl: string, override?: Em
     }),
   );
 }
+
+export interface AdminNewOrderContent {
+  code: string;
+  total: string;
+  paymentLabel: string;
+}
+
+/** Sent to the admins when an order comes in. Text is editable from the Correos page. */
+export function adminNewOrderEmail(brand: Brand, content: AdminNewOrderContent, override?: EmailCopy): RenderedEmail {
+  const copy = copyOf("admin_new_order", override);
+  const vars = { storeName: brand.storeName, orderCode: content.code, total: content.total };
+  const body = [
+    paragraph(`Pedido <strong style="font-family:${SERIF};font-size:17px;color:${P.ink}">${esc(content.code)}</strong>`),
+    paragraph(`Total: <strong>${esc(content.total)}</strong>`),
+    paragraph(`Pago: ${esc(content.paymentLabel)}`),
+    messageBlock(copy.message, vars, "", "message"),
+  ].join("");
+  return render(
+    fillVariables(copy.subject, vars),
+    frame(brand, {
+      preheader: `Nuevo pedido ${content.code} en ${brand.storeName}.`,
+      eyebrow: fillVariables(copy.eyebrow, vars),
+      title: fillVariables(copy.title, vars),
+      intro: copy.intro ? text(copy.intro, vars) : undefined,
+      body,
+      cta: { label: fillVariables(copy.ctaLabel, vars), href: url(brand, "/admin/orders") },
+    }),
+  );
+}

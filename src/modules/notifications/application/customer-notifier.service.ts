@@ -7,6 +7,7 @@ import { EmailItem, abandonedCartEmail, cartItemEmail, orderPlacedEmail, orderSt
 import { EmailCopy, EmailKey } from "../domain/email-catalog";
 import { EmailConfig, staticEmailConfig } from "../domain/email-config";
 import { AbandonedCartSource } from "../domain/abandoned-cart";
+import { AdminOrderAlert } from "./admin-order-alert";
 
 export interface RecipientLookup {
   findRecipient(userId: number): Promise<{ email: string; firstName: string } | null>;
@@ -27,6 +28,8 @@ export class EmailCustomerNotifier implements CustomerNotifier {
     private readonly recipients: RecipientLookup,
     private readonly onError: (context: string, error: unknown) => void = (context, error) =>
       console.error(`[notifications] ${context}:`, error),
+    /** Optional: emails the admins about each new order. */
+    private readonly adminAlert?: AdminOrderAlert,
   ) {
     this.config = toConfig(config);
   }
@@ -40,6 +43,7 @@ export class EmailCustomerNotifier implements CustomerNotifier {
   }
 
   async orderPlaced(order: Order, whatsappUrl: string | null): Promise<void> {
+    void this.adminAlert?.newOrder(order);
     await this.deliver(
       "order placed",
       order.paymentMethod === "paypal" ? "order_placed_paypal" : "order_placed_whatsapp",
