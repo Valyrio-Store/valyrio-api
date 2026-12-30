@@ -53,6 +53,10 @@ export class OrderService {
    * The customer then sends it to the store on WhatsApp and an admin confirms
    * the payment, which issues the invoice.
    */
+  quoteShipping(userId: number, zoneId: number) {
+    return this.planner.quoteShipping(userId, zoneId);
+  }
+
   async placeWhatsAppOrder(userId: number, { zoneId, ...delivery }: CheckoutDelivery, dedication?: string): Promise<PlacedWhatsAppOrder> {
     const plan = await this.planner.plan(userId, zoneId, dedication);
 

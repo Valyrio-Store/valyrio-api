@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import zoneData from "./data/shipping-zones.json";
+import cargoRoutes from "./data/cargo-routes.json";
 
 const prisma = new PrismaClient();
 
@@ -38,6 +39,38 @@ async function seedShippingZones(): Promise<void> {
 }
 
 /**
+ * Cargo Trans price routes: tiers by weight, and the destinations priced by each route.
+ * Like the zones, rows are only added, never updated, so edits made in the admin survive a deploy.
+ */
+async function seedCargoRoutes(): Promise<void> {
+  let zonesAdded = 0;
+  let sortOrder = (await prisma.shippingZone.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? -1;
+  for (const route of cargoRoutes) {
+    const record = await prisma.cargoRoute.upsert({
+      where: { code: route.code },
+      update: {},
+      create: { code: route.code, name: route.name, extraKgNio: route.extraKgNio, sortOrder: route.sortOrder },
+    });
+    await prisma.cargoRateTier.createMany({
+      data: route.tiers.map((tier) => ({ routeId: record.id, maxKg: tier.maxKg, priceNio: tier.priceNio })),
+      skipDuplicates: true,
+    });
+    const group = `Cargotrans · ${route.name}`;
+    const rows = route.zones.map((name) => ({
+      group,
+      name,
+      carrier: "cargo_trans",
+      priceNio: null,
+      routeId: record.id,
+      sortOrder: ++sortOrder,
+    }));
+    const { count } = await prisma.shippingZone.createMany({ data: rows, skipDuplicates: true });
+    zonesAdded += count;
+  }
+  console.log(`Cargo Trans: ${zonesAdded} destinations added`);
+}
+
+/**
  * Creates the first admin from SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD, so a
  * fresh database does not need a hand-written INSERT. Later admins are created
  * from the API (POST /users). Nothing happens when the variables are not set,
@@ -68,6 +101,7 @@ async function seedFirstAdmin(): Promise<void> {
 
 seedRoles()
   .then(seedShippingZones)
+  .then(seedCargoRoutes)
   .then(seedFirstAdmin)
   .catch((error) => {
     console.error("Seed failed:", error);

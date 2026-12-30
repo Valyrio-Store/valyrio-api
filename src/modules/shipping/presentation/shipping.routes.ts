@@ -13,6 +13,7 @@ export function createShippingRoutes(controller: ShippingController, authenticat
 
   router.get("/shipping-zones", asyncHandler(controller.listAvailable));
 
+  router.get("/admin/cargo-routes", ...adminOnly, asyncHandler(controller.listRoutes));
   router.get("/admin/shipping-zones", ...adminOnly, asyncHandler(controller.listAll));
   router.post("/admin/shipping-zones", ...adminOnly, validate({ body: createZoneSchema }), asyncHandler(controller.create));
   router.patch("/admin/shipping-zones/:id", ...adminOnly, validate({ params: zoneIdParamsSchema, body: updateZoneSchema }), asyncHandler(controller.update));

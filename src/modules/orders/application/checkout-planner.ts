@@ -42,12 +42,25 @@ export class CheckoutPlanner {
     private readonly settings: SettingsService,
   ) {}
 
+  /** Shipping for the customer's cart to a zone: what the checkout shows before paying. */
+  async quoteShipping(userId: number, shippingZoneId: number): Promise<{ shipping: ShippingQuote; weightKg: number }> {
+    const cart = await this.carts.findByUser(userId);
+    if (!cart || cart.items.length === 0) throw new BusinessRuleError("The cart is empty");
+    let weightKg = 0;
+    for (const item of cart.items) {
+      const product = await this.products.findById(item.productId);
+      if (product) weightKg += product.weightKg * item.quantity;
+    }
+    const shipping = await this.shipping.quote(shippingZoneId, round2(weightKg));
+    return { shipping, weightKg: round2(weightKg) };
+  }
+
   async plan(userId: number, shippingZoneId: number, dedicationMessage?: string): Promise<CheckoutPlan> {
     const cart = await this.carts.findByUser(userId);
     if (!cart || cart.items.length === 0) throw new BusinessRuleError("The cart is empty");
 
-    const shipping = await this.shipping.quote(shippingZoneId);
     const lines: PlannedLine[] = [];
+    let weightKg = 0;
     for (const item of cart.items) {
       const product = await this.products.findById(item.productId);
       if (!product || product.status === "archived") throw new NotFoundError(`Product "${item.name}"`);
@@ -59,6 +72,7 @@ export class CheckoutPlanner {
         throw new BusinessRuleError(`Only ${size.stock} units left of ${product.name} (${size.name})`);
       }
 
+      weightKg += product.weightKg * item.quantity;
       lines.push({
         productId: product.id,
         productName: product.name,
@@ -71,6 +85,8 @@ export class CheckoutPlanner {
       });
     }
     const itemsNio = lines.reduce((sum, line) => sum + line.subtotal, 0);
+    // Cargo Trans is priced by the weight of the whole order; the other zones ignore it.
+    const shipping = await this.shipping.quote(shippingZoneId, round2(weightKg));
     // The fee is read here, never taken from the request.
     const dedication = dedicationMessage ? { message: dedicationMessage, amountNio: await this.settings.dedicationFeeNio() } : null;
     return { lines, shipping, dedication, totalNio: round2(itemsNio + shipping.amountNio + (dedication?.amountNio ?? 0)) };

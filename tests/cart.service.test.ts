@@ -12,6 +12,7 @@ const ring: Product = {
   description: "Silver 925",
   category: "joyeria",
   featured: false,
+  weightKg: 0.5,
   price: 100,
   manufacturingCost: 40,
   status: "available",

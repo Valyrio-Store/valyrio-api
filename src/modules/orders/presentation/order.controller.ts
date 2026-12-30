@@ -10,6 +10,11 @@ const filtersOf = (query: Request["query"]) => query as unknown as ListOrdersQue
 export class OrderController {
   constructor(private readonly orders: OrderService) {}
 
+  shippingQuote = async (req: Request, res: Response) => {
+    const zoneId = Number(req.query.zoneId);
+    res.json({ data: await this.orders.quoteShipping(currentUser(req).id, zoneId) });
+  };
+
   place = async (req: Request, res: Response) => {
     const { order, whatsappUrl } = await this.orders.placeWhatsAppOrder(currentUser(req).id, req.body.delivery, req.body.dedication);
     res.status(201).location(`${req.baseUrl}/orders/${order.id}`).json({ data: { order, whatsappUrl } });

@@ -237,6 +237,8 @@ model Product {
   /// One of PRODUCT_CATEGORIES; the store groups its collections by it.
   category          String                @default("joyeria")
   featured          Boolean               @default(false)
+  /// Kilos of one unit. Cargo Trans prices use the weight of the whole order.
+  weightKg          Decimal               @default(0) @map("pesoKg") @db.Decimal(6, 2)
   status            String                @default("Disponible") @map("estado")
   sizes             Size[]
   images            ProductImage[]
@@ -359,20 +361,49 @@ model StoreSetting {
 }
 
 model ShippingZone {
-  id        Int      @id @default(autoincrement())
+  id        Int         @id @default(autoincrement())
   /// Heading the zones are listed under, e.g. "Distrito I – Zona central y sureste".
   group     String
   name      String
   /// `local` (the store delivers) or `cargo_trans` (other departments).
-  carrier   String   @default("local")
+  carrier   String      @default("local")
   /// Córdobas. Null means the price is agreed with the carrier and is not added to the order.
-  priceNio  Decimal? @db.Decimal(10, 2)
-  active    Boolean  @default(true)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  priceNio  Decimal?    @db.Decimal(10, 2)
+  /// Cargo Trans route that prices this destination by weight. Null for store deliveries.
+  routeId   Int?
+  route     CargoRoute? @relation(fields: [routeId], references: [id])
+  active    Boolean     @default(true)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @default(now()) @updatedAt
   orders    Order[]
 
   @@unique([group, name])
   @@map("ZONAS_ENVIO")
+}
+
+/// A Cargo Trans price route, e.g. "primaria_a". Its tiers are the weight bands of the tariff.
+model CargoRoute {
+  id         Int             @id @default(autoincrement())
+  code       String          @unique
+  name       String
+  /// Córdobas per extra kilo above the last tier.
+  extraKgNio Decimal         @db.Decimal(10, 2)
+  sortOrder  Int             @default(0)
+  tiers      CargoRateTier[]
+  zones      ShippingZone[]
+
+  @@map("RUTAS_CARGO")
+}
+
+model CargoRateTier {
+  id       Int        @id @default(autoincrement())
+  routeId  Int
+  /// Upper kilo limit of the band (inclusive). Weights above the last band pay the extra kilo rate.
+  maxKg    Decimal    @db.Decimal(6, 2)
+  priceNio Decimal    @db.Decimal(10, 2)
+  route    CargoRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, maxKg])
+  @@map("TARIFAS_CARGO")
 }

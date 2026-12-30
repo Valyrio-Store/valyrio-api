@@ -21,6 +21,8 @@ export interface Product {
   category: ProductCategory;
   /** Shown in "Los favoritos" on the home page. */
   featured: boolean;
+  /** Kilos of one unit, used for Cargo Trans pricing. */
+  weightKg: number;
   price: number;
   manufacturingCost: number;
   status: ProductStatus;
@@ -39,6 +41,7 @@ export interface ProductData {
   description: string;
   category: ProductCategory;
   featured: boolean;
+  weightKg: number;
   price: number;
   manufacturingCost: number;
   archived: boolean;
