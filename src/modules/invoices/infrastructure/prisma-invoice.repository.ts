@@ -3,7 +3,7 @@ import { Invoice } from "../domain/invoice";
 import { InvoiceRepository } from "../domain/invoice.repository";
 
 const invoiceInclude = {
-  order: { select: { userId: true, currency: true, shippingNio: true, shippingZoneName: true, dedicationMessage: true, dedicationNio: true } },
+  order: { select: { userId: true, currency: true, totalNio: true, exchangeRate: true, shippingNio: true, shippingZoneName: true, dedicationMessage: true, dedicationNio: true } },
   items: {
     orderBy: { id: "asc" },
     include: {
@@ -21,6 +21,16 @@ const invoiceInclude = {
 
 type InvoiceRecord = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
 
+/**
+ * Invoices are always shown in córdobas. PayPal orders store product prices in US$, so they are
+ * converted with the rate saved on the order; the total comes from the córdobas total of the order.
+ */
+const nioOf = (record: InvoiceRecord, usd: number): number => {
+  const rate = record.order.exchangeRate?.toNumber();
+  if (record.paymentMethod !== "paypal" || !rate) return usd;
+  return Math.round(usd * rate * 100) / 100;
+};
+
 const toInvoice = (record: InvoiceRecord): Invoice => ({
   id: record.id,
   folio: record.folio,
@@ -30,8 +40,8 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
   address: record.address,
   phone: record.phone,
   paymentMethod: record.paymentMethod,
-  total: record.total.toNumber(),
-  currency: record.order.currency,
+  total: record.paymentMethod === "paypal" ? record.order.totalNio.toNumber() : record.total.toNumber(),
+  currency: "NIO",
   shipping: { zone: record.order.shippingZoneName, amount: record.order.shippingNio.toNumber() },
   dedication: record.order.dedicationMessage ? { message: record.order.dedicationMessage, amount: record.order.dedicationNio.toNumber() } : null,
   items: record.items.map(({ id, orderItem }) => ({
@@ -42,8 +52,8 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
     description: orderItem.product.description,
     size: orderItem.size?.name ?? null,
     quantity: orderItem.quantity,
-    unitPrice: orderItem.unitPrice.toNumber(),
-    subtotal: orderItem.subtotal.toNumber(),
+    unitPrice: nioOf(record, orderItem.unitPrice.toNumber()),
+    subtotal: nioOf(record, orderItem.subtotal.toNumber()),
     imageUrl: orderItem.product.images[0]?.url ?? null,
     hoverImageUrl: orderItem.product.images[1]?.url ?? null,
   })),
