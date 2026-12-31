@@ -79,7 +79,7 @@ const productThumb = (item: EmailItem): string =>
     : `<table role="presentation" cellpadding="0" cellspacing="0" width="64" height="64" bgcolor="${P.ink}" style="border-radius:10px"><tr><td align="center" style="font-family:${SERIF};font-size:28px;font-weight:700;color:${P.gold}">V</td></tr></table>`;
 
 /** The products, one row each, with a gold total underneath when given. */
-function itemsList(items: EmailItem[], total?: number): string {
+function itemsList(items: EmailItem[], total?: number, totalNote?: string): string {
   const rows = items
     .map((item) => {
       const meta = [item.size ? `Talla ${esc(item.size)}` : "", `Cantidad ${item.quantity}`].filter(Boolean).join(" · ");
@@ -98,7 +98,8 @@ function itemsList(items: EmailItem[], total?: number): string {
       ? ""
       : `<tr><td colspan="2" style="padding:18px 0 0;font-family:${SANS};font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:${P.muted}">Total</td>
          <td align="right" style="padding:18px 0 0;white-space:nowrap;font-family:${SERIF};font-size:24px;font-weight:700;color:${P.goldInk}">${formatNio(total)}</td></tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;border-collapse:collapse">${rows}${totalRow}</table>`;
+  const noteRow = total === undefined || !totalNote ? "" : `<tr><td colspan="3" align="right" style="padding:4px 0 0;font-family:${SANS};font-size:13px;color:${P.muted}">${esc(totalNote)}</td></tr>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;border-collapse:collapse">${rows}${totalRow}${noteRow}</table>`;
 }
 
 /** A soft ivory card for a short fact: the delivery address, who brings the order. */
@@ -283,6 +284,9 @@ export interface OrderPlacedContent {
   orderId: number;
   paymentMethod: "paypal" | "whatsapp";
   total: number;
+  /** PayPal orders: the amount charged in USD and the NIO-per-USD rate used for it. */
+  totalUsd?: number;
+  exchangeRate?: number;
   items: EmailItem[];
   delivery: OrderDelivery;
   /** Set for WhatsApp orders: the link that sends the order to the store. */
@@ -293,6 +297,12 @@ const deliveryHtml = (delivery: OrderDelivery): string =>
   [delivery.address ? esc(delivery.address) : "", delivery.phone ? `Tel. ${esc(delivery.phone)}` : ""]
     .filter(Boolean)
     .join("<br>");
+
+/** "US$ 41.08 · tasa C$ 37 por US$ 1", or nothing when the dollar amount is unknown. */
+export function usdNote(totalUsd?: number, exchangeRate?: number): string | undefined {
+  if (totalUsd === undefined || exchangeRate === undefined) return undefined;
+  return `Cobrado en US$ ${totalUsd.toFixed(2)} · tasa C$ ${exchangeRate} por US$ 1`;
+}
 
 /** Sent when the order is created: waiting for WhatsApp payment, or PayPal already paid. */
 export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent, override?: EmailCopy): RenderedEmail {
@@ -306,7 +316,7 @@ export function orderPlacedEmail(brand: Brand, content: OrderPlacedContent, over
       `Pedido <strong style="font-family:${SERIF};font-size:17px;color:${P.ink}">${esc(content.code)}</strong>`,
       "margin-bottom:4px",
     ),
-    itemsList(content.items, content.total),
+    itemsList(content.items, content.total, paid ? usdNote(content.totalUsd, content.exchangeRate) : undefined),
     deliveryHtml(content.delivery) ? infoCard("Entrega", deliveryHtml(content.delivery)) : "",
     infoCard("Pago", paid ? "PayPal · pagado" : "WhatsApp · pendiente de confirmar"),
     messageBlock(copy.closing, vars, "margin:20px 0 0", "closing"),

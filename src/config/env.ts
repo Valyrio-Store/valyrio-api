@@ -26,7 +26,7 @@ const envSchema = z.object({
   PAYPAL_CLIENT_SECRET: z.string().min(1),
   PAYPAL_ENVIRONMENT: z.enum(["sandbox", "production"]).default("production"),
   // Córdobas per US dollar. Product prices are stored in NIO, PayPal charges USD.
-  EXCHANGE_RATE_NIO_PER_USD: z.coerce.number().positive().default(36.5),
+  EXCHANGE_RATE_NIO_PER_USD: z.coerce.number().positive().default(37),
 
   MAIL_USER: z.string().default(""),
   MAIL_PASS: z.string().default(""),
