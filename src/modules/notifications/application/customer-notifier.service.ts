@@ -55,6 +55,8 @@ export class EmailCustomerNotifier implements CustomerNotifier {
         orderId: order.id,
         paymentMethod: order.paymentMethod,
         total: order.totalNio,
+        totalUsd: order.paymentMethod === "paypal" ? order.total : undefined,
+        exchangeRate: order.exchangeRate ?? undefined,
         items: toEmailItems(order),
         delivery: order.delivery,
         whatsappUrl,

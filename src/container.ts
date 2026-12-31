@@ -142,7 +142,7 @@ export function buildRouters(): Router[] {
   const cartService = new CartService(cartRepository, productRepository, notifier);
   const orderRepository = new PrismaOrderRepository(prisma);
   const shippingService = new ShippingService(new PrismaShippingRepository(prisma));
-  const settingsService = new SettingsService(new PrismaSettingsRepository(prisma), env.DEDICATION_FEE_NIO);
+  const settingsService = new SettingsService(new PrismaSettingsRepository(prisma), env.DEDICATION_FEE_NIO, env.EXCHANGE_RATE_NIO_PER_USD);
   const planner = new CheckoutPlanner(cartRepository, productRepository, shippingService, settingsService);
 
   const authService = new AuthService(
@@ -181,7 +181,6 @@ export function buildRouters(): Router[] {
     }),
     new PrismaPaymentRepository(prisma),
     orderRepository,
-    env.EXCHANGE_RATE_NIO_PER_USD,
     settingsService,
     notifier,
   );

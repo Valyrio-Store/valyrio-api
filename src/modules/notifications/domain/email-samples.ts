@@ -32,7 +32,7 @@ export function renderSample(key: EmailKey, brand: Brand, copy: EmailCopy): Rend
     case "order_placed_whatsapp":
       return orderPlacedEmail(brand, { ...order, paymentMethod: "whatsapp", whatsappUrl: "https://wa.me/50581450473" }, copy);
     case "order_placed_paypal":
-      return orderPlacedEmail(brand, { ...order, paymentMethod: "paypal", whatsappUrl: null }, copy);
+      return orderPlacedEmail(brand, { ...order, paymentMethod: "paypal", whatsappUrl: null, totalUsd: 41.08, exchangeRate: 37 }, copy);
     case "admin_new_order":
       return adminNewOrderEmail(brand, { code: "VAL-000123", total: "C$ 1,490", paymentLabel: "WhatsApp (pago pendiente)" }, copy);
     case "password_reset":
