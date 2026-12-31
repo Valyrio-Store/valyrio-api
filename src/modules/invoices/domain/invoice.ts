@@ -22,6 +22,9 @@ export interface Invoice {
   phone: string | null;
   paymentMethod: string | null;
   total: number;
+  /** PayPal invoices: the US$ amount charged and the córdobas-per-dollar rate used. Null otherwise. */
+  totalUsd: number | null;
+  exchangeRate: number | null;
   /** Currency of every amount on the invoice: NIO or USD. */
   currency: string;
   /** Shipping charged on the order (0 when free or none). */
