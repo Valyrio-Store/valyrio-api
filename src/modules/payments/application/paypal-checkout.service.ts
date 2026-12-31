@@ -24,21 +24,21 @@ export class PayPalCheckoutService {
     private readonly gateway: PaymentGateway,
     private readonly payments: PaymentRepository,
     private readonly orders: OrderRepository,
-    /** Córdobas per US dollar. */
-    private readonly exchangeRate: number,
     private readonly settings: SettingsService,
     private readonly notifier: CustomerNotifier = noNotifications,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   async createPayment(userId: number, { zoneId, ...delivery }: CheckoutDelivery, dedication?: string): Promise<GatewayOrder> {
+    // Read at payment time, so the rate the admin set today is the one charged.
+    const exchangeRate = await this.settings.exchangeRateNio();
     // The store can switch PayPal off from the admin panel; the server refuses new payments too.
     if (!(await this.settings.paypalEnabled())) throw new BusinessRuleError("El pago con PayPal está desactivado. Paga por WhatsApp.");
     const plan = await this.planner.plan(userId, zoneId, dedication);
 
     // PayPal needs each unit price in whole cents, and the sum of the items must equal the total.
     const lines: PaymentLine[] = plan.lines.map((line) => {
-      const unitPriceUsd = round2(line.unitPrice / this.exchangeRate);
+      const unitPriceUsd = round2(line.unitPrice / exchangeRate);
       return {
         productId: line.productId,
         productName: line.productName,
@@ -51,8 +51,8 @@ export class PayPalCheckoutService {
         subtotalUsd: round2(unitPriceUsd * line.quantity),
       };
     });
-    const shippingUsd = round2(plan.shipping.amountNio / this.exchangeRate);
-    const dedicationUsd = round2((plan.dedication?.amountNio ?? 0) / this.exchangeRate);
+    const shippingUsd = round2(plan.shipping.amountNio / exchangeRate);
+    const dedicationUsd = round2((plan.dedication?.amountNio ?? 0) / exchangeRate);
     const amountUsd = round2(lines.reduce((sum, line) => sum + line.subtotalUsd, 0) + shippingUsd + dedicationUsd);
     if (amountUsd <= 0) throw new BusinessRuleError("The order total is too low to charge");
 
@@ -85,7 +85,7 @@ export class PayPalCheckoutService {
       paypalOrderId: order.id,
       userId,
       amountUsd,
-      exchangeRate: this.exchangeRate,
+      exchangeRate,
       snapshot,
     });
     return order;
