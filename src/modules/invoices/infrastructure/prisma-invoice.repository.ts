@@ -41,6 +41,8 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
   phone: record.phone,
   paymentMethod: record.paymentMethod,
   total: record.paymentMethod === "paypal" ? record.order.totalNio.toNumber() : record.total.toNumber(),
+  totalUsd: record.paymentMethod === "paypal" ? record.total.toNumber() : null,
+  exchangeRate: record.paymentMethod === "paypal" ? (record.order.exchangeRate?.toNumber() ?? null) : null,
   currency: "NIO",
   shipping: { zone: record.order.shippingZoneName, amount: record.order.shippingNio.toNumber() },
   dedication: record.order.dedicationMessage ? { message: record.order.dedicationMessage, amount: record.order.dedicationNio.toNumber() } : null,
