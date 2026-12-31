@@ -1,9 +1,11 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { Invoice } from "../domain/invoice";
 import { InvoiceRepository } from "../domain/invoice.repository";
+import { PaymentSnapshot } from "../../payments/domain/payment";
+import { nioPrices } from "../../payments/domain/nio-prices";
 
 const invoiceInclude = {
-  order: { select: { userId: true, currency: true, totalNio: true, exchangeRate: true, shippingNio: true, shippingZoneName: true, dedicationMessage: true, dedicationNio: true } },
+  order: { select: { userId: true, paymentMethod: true, paypalOrderId: true, currency: true, totalNio: true, exchangeRate: true, shippingNio: true, shippingZoneName: true, dedicationMessage: true, dedicationNio: true } },
   items: {
     orderBy: { id: "asc" },
     include: {
@@ -22,16 +24,19 @@ const invoiceInclude = {
 type InvoiceRecord = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
 
 /**
- * Invoices are always shown in córdobas. PayPal orders store product prices in US$, so they are
- * converted with the rate saved on the order; the total comes from the córdobas total of the order.
+ * Invoices are always shown in córdobas, but PayPal orders store product prices in US$.
+ *
+ * The check uses the order: the invoice's own payment method is a label ("PayPal", "Tarjeta").
  */
-const nioOf = (record: InvoiceRecord, usd: number): number => {
-  const rate = record.order.exchangeRate?.toNumber();
-  if (record.paymentMethod !== "paypal" || !rate) return usd;
-  return Math.round(usd * rate * 100) / 100;
+const isPayPal = (record: InvoiceRecord): boolean => record.order.paymentMethod === "paypal";
+
+const linePrices = (record: InvoiceRecord, item: InvoiceRecord["items"][number]["orderItem"], snapshot?: PaymentSnapshot) => {
+  const charged = { productId: item.productId, sizeId: item.sizeId, unitPrice: item.unitPrice.toNumber(), subtotal: item.subtotal.toNumber() };
+  if (!isPayPal(record)) return { unitPrice: charged.unitPrice, subtotal: charged.subtotal };
+  return nioPrices(charged, record.order.exchangeRate?.toNumber() ?? null, snapshot);
 };
 
-const toInvoice = (record: InvoiceRecord): Invoice => ({
+const toInvoice = (record: InvoiceRecord, snapshot?: PaymentSnapshot): Invoice => ({
   id: record.id,
   folio: record.folio,
   orderId: record.orderId,
@@ -40,9 +45,9 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
   address: record.address,
   phone: record.phone,
   paymentMethod: record.paymentMethod,
-  total: record.paymentMethod === "paypal" ? record.order.totalNio.toNumber() : record.total.toNumber(),
-  totalUsd: record.paymentMethod === "paypal" ? record.total.toNumber() : null,
-  exchangeRate: record.paymentMethod === "paypal" ? (record.order.exchangeRate?.toNumber() ?? null) : null,
+  total: isPayPal(record) ? record.order.totalNio.toNumber() : record.total.toNumber(),
+  totalUsd: isPayPal(record) ? record.total.toNumber() : null,
+  exchangeRate: isPayPal(record) ? (record.order.exchangeRate?.toNumber() ?? null) : null,
   currency: "NIO",
   shipping: { zone: record.order.shippingZoneName, amount: record.order.shippingNio.toNumber() },
   dedication: record.order.dedicationMessage ? { message: record.order.dedicationMessage, amount: record.order.dedicationNio.toNumber() } : null,
@@ -54,8 +59,7 @@ const toInvoice = (record: InvoiceRecord): Invoice => ({
     description: orderItem.product.description,
     size: orderItem.size?.name ?? null,
     quantity: orderItem.quantity,
-    unitPrice: nioOf(record, orderItem.unitPrice.toNumber()),
-    subtotal: nioOf(record, orderItem.subtotal.toNumber()),
+    ...linePrices(record, orderItem, snapshot),
     imageUrl: orderItem.product.images[0]?.url ?? null,
     hoverImageUrl: orderItem.product.images[1]?.url ?? null,
   })),
@@ -70,11 +74,25 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
       include: invoiceInclude,
       orderBy: { issuedAt: "desc" },
     });
-    return records.map(toInvoice);
+    const snapshots = await this.snapshotsOf(records);
+    return records.map((record) => toInvoice(record, snapshots.get(record.order.paypalOrderId ?? "")));
   }
 
   async findById(id: number): Promise<{ invoice: Invoice; ownerId: number } | null> {
     const record = await this.db.invoice.findUnique({ where: { id }, include: invoiceInclude });
-    return record && { invoice: toInvoice(record), ownerId: record.order.userId };
+    if (!record) return null;
+    const snapshots = await this.snapshotsOf([record]);
+    return { invoice: toInvoice(record, snapshots.get(record.order.paypalOrderId ?? "")), ownerId: record.order.userId };
+  }
+
+  /** The payment snapshots of the PayPal orders among these invoices, by PayPal order id. */
+  private async snapshotsOf(records: InvoiceRecord[]): Promise<Map<string, PaymentSnapshot>> {
+    const ids = records.filter(isPayPal).flatMap((record) => record.order.paypalOrderId ?? []);
+    if (ids.length === 0) return new Map();
+    const payments = await this.db.payment.findMany({
+      where: { paypalOrderId: { in: ids } },
+      select: { paypalOrderId: true, snapshot: true },
+    });
+    return new Map(payments.map((payment) => [payment.paypalOrderId, payment.snapshot as unknown as PaymentSnapshot]));
   }
 }
