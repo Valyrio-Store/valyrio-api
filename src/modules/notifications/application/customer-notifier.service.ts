@@ -104,20 +104,15 @@ export class EmailCustomerNotifier implements CustomerNotifier {
   }
 }
 
-/**
- * Items are shown in córdobas. PayPal orders store item amounts in dollars, so they
- * are converted with the same ratio the reports use (totalNio / total).
- */
-const toEmailItems = (order: Order): EmailItem[] => {
-  const ratio = order.total > 0 ? order.totalNio / order.total : 1;
-  return order.items.map((item) => ({
+/** The order's line prices are already in córdobas, whatever it was paid with. */
+const toEmailItems = (order: Order): EmailItem[] =>
+  order.items.map((item) => ({
     name: item.productName,
     size: item.size,
     quantity: item.quantity,
-    amount: Math.round(item.subtotal * ratio * 100) / 100,
+    amount: item.subtotal,
     imageUrl: item.imageUrl,
   }));
-};
 
 /** Used by the cart service: the line as it looks in the cart. */
 export const cartLineToEmailItem = (line: CartLine): EmailItem => ({

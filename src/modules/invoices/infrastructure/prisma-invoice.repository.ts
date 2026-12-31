@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { Invoice } from "../domain/invoice";
 import { InvoiceRepository } from "../domain/invoice.repository";
 import { PaymentSnapshot } from "../../payments/domain/payment";
+import { nioPrices } from "../../payments/domain/nio-prices";
 
 const invoiceInclude = {
   order: { select: { userId: true, paymentMethod: true, paypalOrderId: true, currency: true, totalNio: true, exchangeRate: true, shippingNio: true, shippingZoneName: true, dedicationMessage: true, dedicationNio: true } },
@@ -23,25 +24,16 @@ const invoiceInclude = {
 type InvoiceRecord = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
 
 /**
- * Invoices are always shown in córdobas. PayPal orders store product prices in US$, so the original
- * córdobas prices are taken from the payment snapshot; converting back with the rate is only the
- * fallback, because it can be off by a few centavos (C$ 1,200 would read C$ 1,199.91).
+ * Invoices are always shown in córdobas, but PayPal orders store product prices in US$.
  *
  * The check uses the order: the invoice's own payment method is a label ("PayPal", "Tarjeta").
  */
 const isPayPal = (record: InvoiceRecord): boolean => record.order.paymentMethod === "paypal";
 
-const nioPrices = (record: InvoiceRecord, item: InvoiceRecord["items"][number]["orderItem"], snapshot?: PaymentSnapshot) => {
-  const unitPrice = item.unitPrice.toNumber();
-  const subtotal = item.subtotal.toNumber();
-  if (!isPayPal(record)) return { unitPrice, subtotal };
-
-  const line = snapshot?.lines.find((l) => l.productId === item.productId && (l.sizeId ?? null) === (item.sizeId ?? null));
-  if (line) return { unitPrice: line.unitPriceNio, subtotal: line.subtotalNio };
-
-  const rate = record.order.exchangeRate?.toNumber() ?? 1;
-  const convert = (usd: number) => Math.round(usd * rate * 100) / 100;
-  return { unitPrice: convert(unitPrice), subtotal: convert(subtotal) };
+const linePrices = (record: InvoiceRecord, item: InvoiceRecord["items"][number]["orderItem"], snapshot?: PaymentSnapshot) => {
+  const charged = { productId: item.productId, sizeId: item.sizeId, unitPrice: item.unitPrice.toNumber(), subtotal: item.subtotal.toNumber() };
+  if (!isPayPal(record)) return { unitPrice: charged.unitPrice, subtotal: charged.subtotal };
+  return nioPrices(charged, record.order.exchangeRate?.toNumber() ?? null, snapshot);
 };
 
 const toInvoice = (record: InvoiceRecord, snapshot?: PaymentSnapshot): Invoice => ({
@@ -67,7 +59,7 @@ const toInvoice = (record: InvoiceRecord, snapshot?: PaymentSnapshot): Invoice =
     description: orderItem.product.description,
     size: orderItem.size?.name ?? null,
     quantity: orderItem.quantity,
-    ...nioPrices(record, orderItem, snapshot),
+    ...linePrices(record, orderItem, snapshot),
     imageUrl: orderItem.product.images[0]?.url ?? null,
     hoverImageUrl: orderItem.product.images[1]?.url ?? null,
   })),

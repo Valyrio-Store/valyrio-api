@@ -2,6 +2,8 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { Page, PageRequest, skip } from "../../../shared/application/pagination";
 import { BusinessRuleError, ConflictError } from "../../../shared/domain/errors";
 import { createInvoice } from "../../invoices/infrastructure/invoice-writer";
+import { nioPrices } from "../../payments/domain/nio-prices";
+import { PaymentSnapshot } from "../../payments/domain/payment";
 import { syncProductStatuses } from "../../products/infrastructure/product-status";
 import { Order, ORDER_STATUSES, orderCode, OrderListItem, OrderStatus } from "../domain/order";
 import { allowedTransitions } from "../domain/order-status";
@@ -88,6 +90,24 @@ const toOrder = (record: OrderRecord): Order => ({
   })),
 });
 
+/** PayPal orders store line prices in US$; the store shows every line in córdobas. */
+async function inCordobas(db: Prisma.TransactionClient, record: OrderRecord): Promise<Order> {
+  const order = toOrder(record);
+  if (record.paymentMethod !== "paypal") return order;
+
+  const payment = record.paypalOrderId
+    ? await db.payment.findUnique({ where: { paypalOrderId: record.paypalOrderId }, select: { snapshot: true } })
+    : null;
+  const snapshot = (payment?.snapshot ?? undefined) as PaymentSnapshot | undefined;
+  return {
+    ...order,
+    items: order.items.map((item, index) => ({
+      ...item,
+      ...nioPrices({ ...item, sizeId: record.items[index].sizeId }, order.exchangeRate, snapshot),
+    })),
+  };
+}
+
 const listInclude = {
   user: customerSelect,
   courier: courierSelect,
@@ -129,7 +149,7 @@ export class PrismaOrderRepository implements OrderRepository {
     return this.db.$transaction(async (tx) => {
       if (draft.paypalOrderId) {
         const existing = await tx.order.findUnique({ where: { paypalOrderId: draft.paypalOrderId }, include: orderInclude });
-        if (existing) return toOrder(existing);
+        if (existing) return inCordobas(tx, existing);
       }
 
       const order = await tx.order.create({
@@ -182,18 +202,18 @@ export class PrismaOrderRepository implements OrderRepository {
         await tx.cart.update({ where: { id: cart.id }, data: { total: 0 } });
       }
 
-      return toOrder(await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude }));
+      return inCordobas(tx, await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude }));
     });
   }
 
   async findById(id: number): Promise<Order | null> {
     const record = await this.db.order.findUnique({ where: { id }, include: orderInclude });
-    return record && toOrder(record);
+    return record && inCordobas(this.db, record);
   }
 
   async findByPaypalOrderId(paypalOrderId: string): Promise<Order | null> {
     const record = await this.db.order.findUnique({ where: { paypalOrderId }, include: orderInclude });
-    return record && toOrder(record);
+    return record && inCordobas(this.db, record);
   }
 
   async list(filter: OrderFilter, page: PageRequest): Promise<Page<OrderListItem>> {
@@ -224,7 +244,7 @@ export class PrismaOrderRepository implements OrderRepository {
       await tx.orderEvent.create({
         data: { orderId: order.id, status: order.status, note: assignment.note, actorId: assignment.actorId },
       });
-      return toOrder(await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude }));
+      return inCordobas(tx, await tx.order.findUniqueOrThrow({ where: { id: order.id }, include: orderInclude }));
     });
   }
 
@@ -259,7 +279,7 @@ export class PrismaOrderRepository implements OrderRepository {
         data: { orderId: change.orderId, status: change.to, note: change.note, actorId: change.actorId },
       });
 
-      return toOrder(await tx.order.findUniqueOrThrow({ where: { id: change.orderId }, include: orderInclude }));
+      return inCordobas(tx, await tx.order.findUniqueOrThrow({ where: { id: change.orderId }, include: orderInclude }));
     });
   }
 }
